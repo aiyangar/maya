@@ -11,7 +11,6 @@ export type Ceremony = {
 }
 
 const MAX_DT = 0.1
-const APPROACH_TIMEOUT_S = 2
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 const smoothstep = (t: number) => {
@@ -42,7 +41,7 @@ export function stepCeremony(c: Ceremony, dtReal: number): Ceremony {
   const elapsed = c.elapsed + Math.min(Math.max(dtReal, 0), MAX_DT)
   switch (c.phase) {
     case 'approach':
-      return elapsed > APPROACH_TIMEOUT_S
+      return elapsed > CONFIG.CEREMONY_APPROACH_TIMEOUT_S
         ? { ...c, phase: 'return', elapsed: 0 }
         : { ...c, elapsed }
     case 'impact':

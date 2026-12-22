@@ -117,7 +117,7 @@ describe('ceremony', () => {
 
   it('aborts to return when approach times out without a break', () => {
     let c = startCeremony(createCeremony(), target, cam)
-    c = advance(c, 1.9)
+    c = advance(c, CONFIG.CEREMONY_APPROACH_TIMEOUT_S - 0.1)
     expect(c.phase).toBe('approach')
     c = advance(c, 0.2)
     expect(c.phase).toBe('return')
@@ -125,5 +125,10 @@ describe('ceremony', () => {
     expect(timeScale(c)).toBeCloseTo(CONFIG.CEREMONY_SLOW_SCALE, 1)
     c = advance(c, CONFIG.CEREMONY_EASE_OUT_S + 0.05)
     expect(c.phase).toBe('idle')
+  })
+
+  it('stays in approach through a normal 1.95 s approach', () => {
+    const c = advance(startCeremony(createCeremony(), target, cam), 1.95, 0.05)
+    expect(c.phase).toBe('approach')
   })
 })
