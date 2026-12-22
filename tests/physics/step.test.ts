@@ -5,7 +5,7 @@ import { generateLevel } from '../../src/core/level'
 import { createRng, nextFloat, nextInt } from '../../src/core/rng'
 import { Cell } from '../../src/core/types'
 import type { Board } from '../../src/core/types'
-import { BEHAVIORS, makeBall } from '../../src/physics/ball'
+import { BEHAVIORS, makeBall, snapToAxis } from '../../src/physics/ball'
 import type { Ball, Collision } from '../../src/physics/ball'
 import { stepBalls } from '../../src/physics/step'
 
@@ -592,6 +592,129 @@ describe('stepBalls with an explosive ball', () => {
       for (let i = 0; i < 2000; i++) {
         stepBalls(balls, board, rng, DT)
         for (const ball of balls) expectInsideEmptyCell(board, ball)
+      }
+    }
+  })
+})
+
+function rook(id: number, x: number, y: number, angle: number, speed: number = CONFIG.BALL_SPEED) {
+  return makeBall(id, x, y, angle, speed, CONFIG.BALL_DAMAGE, 'rook')
+}
+
+describe('rook ball', () => {
+  it('snaps the launch angle to the nearest axis with exact components', () => {
+    const deg = (d: number) => (d * Math.PI) / 180
+    expect(snapToAxis(deg(44))).toBe(0)
+    expect(snapToAxis(deg(46))).toBeCloseTo(Math.PI / 2)
+    expect(snapToAxis(deg(-100))).toBeCloseTo(-Math.PI / 2)
+    expect(snapToAxis(deg(170))).toBeCloseTo(Math.PI)
+    const cases: [number, number, number][] = [
+      [44, CONFIG.BALL_SPEED, 0],
+      [46, 0, CONFIG.BALL_SPEED],
+      [-100, 0, -CONFIG.BALL_SPEED],
+      [170, -CONFIG.BALL_SPEED, 0],
+      [269, 0, -CONFIG.BALL_SPEED],
+    ]
+    for (const [d, vx, vy] of cases) {
+      const ball = rook(1, 50, 50, deg(d))
+      expect([ball.vx + 0, ball.vy + 0]).toEqual([vx, vy])
+    }
+  })
+
+  it('keeps other kinds at their exact launch angle', () => {
+    for (const kind of ['red', 'piercing', 'explosive'] as const) {
+      const ball = makeBall(1, 50, 50, 0.6, CONFIG.BALL_SPEED, 4, kind)
+      expect(Math.atan2(ball.vy, ball.vx)).toBeCloseTo(0.6)
+    }
+  })
+
+  it('hits like the basic ball: one hit with its damage, then bounces', () => {
+    const contactOf = (kind: 'red' | 'rook') => {
+      const board = createBoard(CONFIG.BOARD_SIZE)
+      reveal(board, 55, 50, Cell.Orange)
+      reveal(board, 54, 49, Cell.Red)
+      const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED, 7, kind)
+      const contact = BEHAVIORS[kind].onContact(ball, board, 55, 50)
+      return { contact, hits: Array.from(board.hits), kinds: Array.from(board.kind), strength: ball.strength }
+    }
+    const red = contactOf('red')
+    const rookContact = contactOf('rook')
+    expect(rookContact.contact.pass).toBe(false)
+    expect(rookContact.contact.hits).toHaveLength(1)
+    expect(rookContact.contact.hits[0]).toMatchObject({ cx: 55, cy: 50, result: { outcome: 'drop', colourAfter: Cell.Red } })
+    expect(rookContact).toEqual(red)
+    expect(BEHAVIORS.rook.blasts).toBe(false)
+  })
+
+  it('stays stuck between two white walls on its axis with no drift and no anti-lock', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 45, 50, Cell.White)
+    setCell(board, 55, 50, Cell.White)
+    const rng = createRng(42)
+    const ball = rook(1, 50, 50, 0)
+    let whiteBounces = 0
+    for (let i = 0; i < 20000; i++) {
+      const out = stepBalls([ball], board, rng, DT)
+      whiteBounces += out.collisions.filter((c) => c.result.outcome === 'white').length
+      expect(Math.abs(ball.vy)).toBe(0)
+      expect(Math.abs(ball.vx)).toBe(CONFIG.BALL_SPEED)
+      expect(ball.y).toBe(50.5)
+      expect(ball.x).toBeGreaterThan(46)
+      expect(ball.x).toBeLessThan(55)
+    }
+    expect(whiteBounces).toBeGreaterThan(CONFIG.ANTILOCK_BOUNCES * 4)
+  })
+
+  it('stays vertical bouncing between the board edges forever', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    const rng = createRng(3)
+    const ball = rook(1, 20, 20, Math.PI / 2, CONFIG.BALL_SPEED * 4)
+    let edges = 0
+    for (let i = 0; i < 20000; i++) {
+      edges += stepBalls([ball], board, rng, DT).edgeBounces
+      expect(Math.abs(ball.vx)).toBe(0)
+      expect(ball.x).toBe(20.5)
+    }
+    expect(edges).toBeGreaterThan(CONFIG.ANTILOCK_BOUNCES)
+  })
+
+  it('flags anti-lock for every kind except the rook', () => {
+    expect(BEHAVIORS.red.antiLock).toBe(true)
+    expect(BEHAVIORS.piercing.antiLock).toBe(true)
+    expect(BEHAVIORS.explosive.antiLock).toBe(true)
+    expect(BEHAVIORS.rook.antiLock).toBe(false)
+  })
+
+  it('still perturbs piercing and explosive balls stuck between white walls', () => {
+    for (const kind of ['piercing', 'explosive'] as const) {
+      const board = createBoard(CONFIG.BOARD_SIZE)
+      setCell(board, 45, 50, Cell.White)
+      setCell(board, 55, 50, Cell.White)
+      const rng = createRng(42)
+      const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED, 4, kind)
+      for (let i = 0; i < 20000 && ball.vy === 0; i++) stepBalls([ball], board, rng, DT)
+      expect(ball.vy, kind).not.toBe(0)
+    }
+  })
+
+  it('never leaves any of the four kinds inside a non-empty cell on a partly revealed level', () => {
+    const kinds = ['red', 'piercing', 'explosive', 'rook'] as const
+    for (const seed of [9, 33, 64]) {
+      const rng = createRng(seed)
+      const board = generateLevel(1 + (seed % CONFIG.MAX_LEVEL), rng)
+      for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) setCell(board, x, y, Cell.Empty)
+      for (let i = 0; i < board.kind.length; i++) if (nextFloat(rng) < 0.5) board.revealed[i] = 1
+      const balls: Ball[] = []
+      for (let id = 0; id < 16; id++) {
+        const kind = kinds[id % 4]
+        const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.BALL_DAMAGE
+        const angle = nextFloat(rng) * 2 * Math.PI
+        balls.push(makeBall(id, nextInt(rng, 50), nextInt(rng, 50), angle, CONFIG.BALL_SPEED, damage, kind))
+      }
+      for (let i = 0; i < 2000; i++) {
+        stepBalls(balls, board, rng, DT)
+        for (const ball of balls) expectInsideEmptyCell(board, ball)
+        for (const ball of balls.filter((b) => b.kind === 'rook')) expect(ball.vx === 0 || ball.vy === 0).toBe(true)
       }
     }
   })

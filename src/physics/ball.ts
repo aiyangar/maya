@@ -3,7 +3,7 @@ import { CONFIG } from '../core/config'
 import { Cell } from '../core/types'
 import type { Board, HitResult } from '../core/types'
 
-export type BallKind = 'red' | 'piercing' | 'explosive'
+export type BallKind = 'red' | 'piercing' | 'explosive' | 'rook'
 
 export type Ball = {
   id: number
@@ -25,6 +25,7 @@ export type Contact = { hits: CellHit[]; pass: boolean }
 
 export type BallBehavior = {
   blasts: boolean
+  antiLock: boolean
   onContact(ball: Ball, board: Board, x: number, y: number): Contact
 }
 
@@ -34,11 +35,13 @@ function hitCell(board: Board, x: number, y: number, damage: number): CellHit {
 
 const bounceWithDamage: BallBehavior = {
   blasts: false,
+  antiLock: true,
   onContact: (ball, board, x, y) => ({ hits: [hitCell(board, x, y, ball.damage)], pass: false }),
 }
 
 const piercing: BallBehavior = {
   blasts: false,
+  antiLock: true,
   onContact(ball, board, x, y) {
     const i = idx(board, x, y)
     const kind = board.kind[i]
@@ -55,6 +58,7 @@ const piercing: BallBehavior = {
 
 const explosive: BallBehavior = {
   blasts: true,
+  antiLock: true,
   onContact(ball, board, x, y) {
     const hits = [hitCell(board, x, y, ball.damage)]
     for (let ny = y - 1; ny <= y + 1; ny++) {
@@ -75,6 +79,13 @@ export const BEHAVIORS: Record<BallKind, BallBehavior> = {
   red: bounceWithDamage,
   piercing,
   explosive,
+  rook: { ...bounceWithDamage, antiLock: false },
+}
+
+const QUARTER_TURN = Math.PI / 2
+
+export function snapToAxis(angleRad: number): number {
+  return Math.round(angleRad / QUARTER_TURN) * QUARTER_TURN
 }
 
 export function makeBall(
@@ -86,13 +97,18 @@ export function makeBall(
   damage: number = CONFIG.BALL_DAMAGE,
   kind: BallKind = 'red',
 ): Ball {
+  // Rounding removes cos/sin drift (6e-17) that would slowly tilt a rook off its axis.
+  const [dx, dy] =
+    kind === 'rook'
+      ? [Math.round(Math.cos(snapToAxis(angleRad))), Math.round(Math.sin(snapToAxis(angleRad)))]
+      : [Math.cos(angleRad), Math.sin(angleRad)]
   return {
     id,
     kind,
     x: cellX + 0.5,
     y: cellY + 0.5,
-    vx: Math.cos(angleRad) * speed,
-    vy: Math.sin(angleRad) * speed,
+    vx: dx * speed,
+    vy: dy * speed,
     idleBounces: 0,
     damage,
     strength: damage,

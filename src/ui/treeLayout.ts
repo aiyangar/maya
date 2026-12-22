@@ -51,6 +51,7 @@ export const BALL_TITLE: Record<BallKindId, string> = {
   red: 'Bolita básica',
   piercing: 'Bolita penetrante',
   explosive: 'Bolita explosiva',
+  rook: 'Bolita torre',
 }
 export const TRACK_LABEL = { speed: 'Velocidad', strength: 'Fuerza' } as const
 const RED_DESCRIPTION = 'Tu bolita de siempre. Rebota y baja colores.'

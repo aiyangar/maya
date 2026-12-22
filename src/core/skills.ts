@@ -1,10 +1,10 @@
 import { CONFIG } from './config'
 
-export type BallKindId = 'red' | 'piercing' | 'explosive'
+export type BallKindId = 'red' | 'piercing' | 'explosive' | 'rook'
 
 export type Track = 'speed' | 'strength'
 
-type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive'
+type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook'
 
 export type NodeId = FlagId | `${Track}:${BallKindId}`
 
@@ -13,6 +13,7 @@ export type SkillState = {
   timeBoost: boolean
   piercing: boolean
   explosive: boolean
+  rook: boolean
   speed: Record<BallKindId, number>
   strength: Record<BallKindId, number>
 }
@@ -27,7 +28,7 @@ export type SkillNode = {
   layout: { col: number; row: number }
 }
 
-export const BALL_KINDS: readonly BallKindId[] = ['red', 'piercing', 'explosive']
+export const BALL_KINDS: readonly BallKindId[] = ['red', 'piercing', 'explosive', 'rook']
 
 export function levelMultiplier(level: number): number {
   return 1 + 0.75 * level
@@ -35,12 +36,18 @@ export function levelMultiplier(level: number): number {
 
 const fmtNum = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 2 })
 
-const BALL_COL: Record<BallKindId, number> = { red: 0, piercing: 1, explosive: 2 }
-const BALL_NAME: Record<BallKindId, string> = { red: 'básica', piercing: 'penetrante', explosive: 'explosiva' }
+const BALL_COL: Record<BallKindId, number> = { red: 0, piercing: 1, explosive: 2, rook: 3 }
+const BALL_NAME: Record<BallKindId, string> = {
+  red: 'básica',
+  piercing: 'penetrante',
+  explosive: 'explosiva',
+  rook: 'torre',
+}
 const TRACK_COSTS: Record<BallKindId, number[]> = {
   red: [5, 10, 20, 40],
   piercing: [8, 15, 30, 60],
   explosive: [8, 15, 30, 60],
+  rook: [8, 15, 30, 60],
 }
 
 function describeStrength(kind: BallKindId, level: number): string {
@@ -112,6 +119,15 @@ export const SKILL_NODES: readonly SkillNode[] = [
     describe: () => 'Su golpe alcanza a las 8 celdas vecinas.',
     layout: { col: 2, row: 0 },
   },
+  {
+    id: 'rook',
+    trunk: 'balls',
+    name: 'Bolita torre',
+    costs: [20],
+    requires: ['explosive'],
+    describe: () => 'Solo se mueve en horizontal o vertical. Si se atora, espera a que la recojas.',
+    layout: { col: 3, row: 0 },
+  },
   ...BALL_KINDS.flatMap(trackNodes),
 ]
 
@@ -121,8 +137,9 @@ export function defaultSkills(): SkillState {
     timeBoost: false,
     piercing: false,
     explosive: false,
-    speed: { red: 0, piercing: 0, explosive: 0 },
-    strength: { red: 0, piercing: 0, explosive: 0 },
+    rook: false,
+    speed: { red: 0, piercing: 0, explosive: 0, rook: 0 },
+    strength: { red: 0, piercing: 0, explosive: 0, rook: 0 },
   }
 }
 

@@ -100,7 +100,7 @@ const ballSpeed = (sk: SkillState, kind: BallKind) => CONFIG.BALL_SPEED * levelM
 function ballDamage(sk: SkillState, kind: BallKind): number {
   const level = sk.strength[kind]
   if (kind === 'piercing') return CONFIG.PIERCING_STRENGTH + CONFIG.PIERCING_STRENGTH_PER_LEVEL * level
-  const base = kind === 'red' ? CONFIG.BALL_DAMAGE : CONFIG.EXPLOSIVE_DAMAGE
+  const base = kind === 'explosive' ? CONFIG.EXPLOSIVE_DAMAGE : CONFIG.BALL_DAMAGE
   return base * levelMultiplier(level)
 }
 

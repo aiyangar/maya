@@ -51,13 +51,13 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const skills = { ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0 }, collect: true }
+    const skills = { ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0 }, collect: true }
     const s = newGame(7, 5, { coins: 4, skills })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
-    expect(s.skills).toEqual({ ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0 }, collect: true })
+    expect(s.skills).toEqual({ ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0 }, collect: true })
   })
 
   it('builds the chosen level board from its numerals', () => {
@@ -204,6 +204,32 @@ describe('launchBall', () => {
     expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2.5)
     expect(e.damage).toBe(13)
     expect(Math.hypot(e.vx, e.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
+  })
+
+  it('refuses a rook ball without the skill', () => {
+    const s = playing()
+    s.skills.explosive = true
+    expect(launchBall(s, 5, 5, 0, 'rook')).toBe(false)
+    expect(s.balls).toHaveLength(0)
+    expect(s.tray).toBe(5)
+  })
+
+  it('launches a rook ball snapped to the nearest axis following its own skill levels', () => {
+    const s = playing()
+    s.skills.rook = true
+    s.skills.strength.rook = 2
+    s.skills.speed.rook = 1
+    s.skills.strength.red = 4
+    s.skills.speed.red = 4
+    expect(launchBall(s, 5, 5, (46 * Math.PI) / 180, 'rook')).toBe(true)
+    expect(launchBall(s, 5, 6, (44 * Math.PI) / 180, 'rook')).toBe(true)
+    const [up, right] = s.balls
+    expect(up.kind).toBe('rook')
+    expect(up.damage).toBe(10)
+    expect(up.strength).toBe(10)
+    expect([up.vx, up.vy]).toEqual([0, CONFIG.BALL_SPEED * 1.75])
+    expect([right.vx, right.vy]).toEqual([CONFIG.BALL_SPEED * 1.75, 0])
+    expect(s.tray).toBe(3)
   })
 
   it('launches an explosive ball at base speed with explosive damage once unlocked', () => {
@@ -507,6 +533,26 @@ describe('skills', () => {
     ])
     expect(buySkill(s, 'strength:explosive')).toBe(true)
     expect(s.balls.map((b) => b.damage)).toEqual([4, 11, 7])
+  })
+
+  it('buying rook tracks updates only flying rooks, keeping them on their axis', () => {
+    const s = playing()
+    s.skills.rook = true
+    s.balls.push(
+      makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED),
+      makeBall(2, 5, 6, Math.PI / 2, CONFIG.BALL_SPEED, CONFIG.BALL_DAMAGE, 'rook'),
+      makeBall(3, 5, 7, 0, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'),
+    )
+    s.coins = 16
+    expect(buySkill(s, 'speed:rook')).toBe(true)
+    expect(buySkill(s, 'strength:rook')).toBe(true)
+    const [red, rookBall, blast] = s.balls
+    expect([rookBall.vx, rookBall.vy]).toEqual([0, CONFIG.BALL_SPEED * 1.75])
+    expect([rookBall.damage, rookBall.strength]).toEqual([7, 7])
+    expect(Math.hypot(red.vx, red.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(red.damage).toBe(CONFIG.BALL_DAMAGE)
+    expect(Math.hypot(blast.vx, blast.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(blast.damage).toBe(CONFIG.EXPLOSIVE_DAMAGE)
   })
 
   it('buying Velocidad rescales flying red balls keeping their direction', () => {

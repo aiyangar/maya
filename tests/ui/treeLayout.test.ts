@@ -18,7 +18,7 @@ describe('treeLayout', () => {
   })
 
   it('expands each track into four boxes, level 1 nearest the ball', () => {
-    for (const [kind, col] of [['red', 0], ['piercing', 1], ['explosive', 2]] as const) {
+    for (const [kind, col] of [['red', 0], ['piercing', 1], ['explosive', 2], ['rook', 3]] as const) {
       for (let level = 1; level <= 4; level++) {
         expect(box(`speed:${kind}:${level}`)).toEqual({
           key: `speed:${kind}:${level}`,
@@ -31,7 +31,7 @@ describe('treeLayout', () => {
         expect(box(`strength:${kind}:${level}`)).toMatchObject({ node: `strength:${kind}`, level, col, row: level })
       }
     }
-    expect(boxes).toHaveLength(2 + 3 + 24)
+    expect(boxes).toHaveLength(2 + 4 + 32)
   })
 
   it('uses integer grid coordinates and unique keys', () => {
@@ -47,8 +47,9 @@ describe('treeLayout', () => {
       { from: 'collect', to: 'timeBoost' },
       { from: 'red', to: 'piercing' },
       { from: 'piercing', to: 'explosive' },
+      { from: 'explosive', to: 'rook' },
     ]
-    for (const kind of ['red', 'piercing', 'explosive']) {
+    for (const kind of ['red', 'piercing', 'explosive', 'rook']) {
       for (const track of ['speed', 'strength']) {
         expected.push({ from: kind, to: `${track}:${kind}:1` })
         for (let level = 2; level <= 4; level++) {

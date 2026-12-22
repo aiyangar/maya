@@ -41,7 +41,7 @@ function rotate(ball: Ball, angle: number): void {
 
 function countIdleBounce(ball: Ball, rng: Rng): void {
   ball.idleBounces++
-  if (ball.idleBounces < CONFIG.ANTILOCK_BOUNCES) return
+  if (ball.idleBounces < CONFIG.ANTILOCK_BOUNCES || !BEHAVIORS[ball.kind].antiLock) return
   const magnitude = ANTILOCK_MIN_RAD + nextFloat(rng) * (CONFIG.ANTILOCK_MAX_RAD - ANTILOCK_MIN_RAD)
   const sign = nextFloat(rng) < 0.5 ? -1 : 1
   rotate(ball, sign * magnitude)
