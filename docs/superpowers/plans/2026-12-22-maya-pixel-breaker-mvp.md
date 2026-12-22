@@ -265,15 +265,15 @@
 - Consumes: Tasks 7–10.
 - Produces: `classifyPointerDown(s: GameState, cell: {x,y}, armedCollect: boolean, ballAt: number | null): 'mine' | 'aim' | 'collect' | 'pan'`.
 
-- [ ] **Step 1: Failing tests** for `classifyPointerDown`: `placingMine` → `'mine'`; `playing` + open cell + tray > 0 → `'aim'`; armed collect + ball under pointer → `'collect'`; otherwise `'pan'`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** `input.ts`, then the UI:
+- [x] **Step 1: Failing tests** for `classifyPointerDown`: `placingMine` → `'mine'`; `playing` + open cell + tray > 0 → `'aim'`; armed collect + ball under pointer → `'collect'`; otherwise `'pan'`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** `input.ts`, then the UI:
   - `useGame`: loads save or `newGame(Date.now())`; `requestAnimationFrame` loop calls `tick`, forwards events to synth, autosaves every 5 s and on `visibilitychange`.
   - Pointer: mine → `placeMine` then camera zooms to crater (auto mode). Aim → drag sets angle from launch cell to pointer, release → `launchBall`. Pan → drag moves camera (manual). Wheel → `zoomAt`. Two-finger pinch → zoom.
   - Audio `resume()` on first pointer interaction.
   - HUD (Tailwind, minimal, dark, calm): level shown as "Nivel N", score, coins, ball tray count, Collect button (buy if not owned and affordable; otherwise arm; shows cooldown seconds), "Seguir cámara" button when manual, "Siguiente nivel" prompt after `levelComplete`, closing screen when `finished`. UI copy in Spanish.
-- [ ] **Step 4: Run** `pnpm test && pnpm typecheck && pnpm build` → PASS.
+- [x] **Step 4: Run** `pnpm test && pnpm typecheck && pnpm build` → PASS.
 - [ ] **Step 5: Manual browser check** (`pnpm dev`): place mine, camera zooms and eases out; launch, balls break and sound; golden prompt; collect with cooldown; reload restores balls; zoom/pan; level 20 → closing screen (temporarily start a save at level 20 via devtools). List anything that could not be verified.
-- [ ] **Step 6: Commit** `feat(ui): game loop, pointer input, camera control and HUD`.
+- [x] **Step 6: Commit** `feat(ui): game loop, pointer input, camera control and HUD`.
 
 ### Task 12: Close out
 
