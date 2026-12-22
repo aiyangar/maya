@@ -1,4 +1,4 @@
-import { applyHit, idx, inBounds } from '../core/board'
+import { applyHit, idx, inBounds, quartersToBreak } from '../core/board'
 import { CONFIG } from '../core/config'
 import { Cell } from '../core/types'
 import type { Board, HitResult } from '../core/types'
@@ -43,11 +43,12 @@ const piercing: BallBehavior = {
     const i = idx(board, x, y)
     const kind = board.kind[i]
     if (board.revealed[i] === 0 || kind === Cell.White) {
-      return { hits: [hitCell(board, x, y, 1)], pass: false }
+      return { hits: [hitCell(board, x, y, ball.strength)], pass: false }
     }
-    const cost = kind === Cell.Silver || kind === Cell.Golden ? 1 : Math.min(ball.strength, kind)
-    const hit = hitCell(board, x, y, cost)
-    ball.strength -= cost
+    const special = kind === Cell.Silver || kind === Cell.Golden
+    const spend = special ? CONFIG.QUARTERS_PER_STAGE : Math.min(ball.strength, quartersToBreak(board, i))
+    const hit = hitCell(board, x, y, spend)
+    ball.strength = Math.max(0, ball.strength - spend)
     return { hits: [hit], pass: board.kind[i] === Cell.Empty && ball.strength > 0 }
   },
 }

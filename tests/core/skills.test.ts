@@ -1,61 +1,146 @@
 import { describe, expect, it } from 'vitest'
-import { SKILLS, buy, canBuy, defaultSkills, deliveredSkills, nextCost, sameSkills, skillLevel } from '../../src/core/skills'
+import {
+  SKILL_NODES,
+  buy,
+  canBuy,
+  cloneSkills,
+  defaultSkills,
+  isUnlocked,
+  levelMultiplier,
+  maxLevel,
+  nextCost,
+  nodeLevel,
+  sameSkills,
+} from '../../src/core/skills'
+import type { NodeId, SkillState } from '../../src/core/skills'
 
-const costsOf = (id: string) => SKILLS.find((s) => s.id === id)?.costs
+const node = (id: NodeId) => SKILL_NODES.find((n) => n.id === id)!
+
+const withLevels = (patch: Partial<SkillState>): SkillState => ({ ...defaultSkills(), ...patch })
 
 describe('skill catalogue', () => {
   it('uses the approved costs', () => {
-    expect(costsOf('collect')).toEqual([3])
-    expect(costsOf('timeBoost')).toEqual([8])
-    expect(costsOf('redStrength')).toEqual([5, 10, 20])
-    expect(costsOf('redSpeed')).toEqual([5, 10, 20])
-    expect(costsOf('piercing')).toEqual([10])
-    expect(costsOf('explosive')).toEqual([15])
-  })
-
-  it('has unique ids and Spanish copy', () => {
-    expect(new Set(SKILLS.map((s) => s.id)).size).toBe(SKILLS.length)
-    for (const s of SKILLS) {
-      expect(s.name.length).toBeGreaterThan(0)
-      expect(s.description.length).toBeGreaterThan(0)
+    expect(node('collect').costs).toEqual([3])
+    expect(node('timeBoost').costs).toEqual([8])
+    expect(node('piercing').costs).toEqual([10])
+    expect(node('explosive').costs).toEqual([15])
+    expect(node('speed:red').costs).toEqual([5, 10, 20, 40])
+    expect(node('strength:red').costs).toEqual([5, 10, 20, 40])
+    for (const k of ['piercing', 'explosive'] as const) {
+      expect(node(`speed:${k}`).costs).toEqual([8, 15, 30, 60])
+      expect(node(`strength:${k}`).costs).toEqual([8, 15, 30, 60])
     }
   })
 
-  it('delivers collect, timeBoost, the red upgrades, the piercing and the explosive ball', () => {
-    expect([...deliveredSkills]).toEqual(['collect', 'timeBoost', 'redStrength', 'redSpeed', 'piercing', 'explosive'])
+  it('lists every node once with a trunk, Spanish copy and layout', () => {
+    expect(SKILL_NODES.map((n) => n.id).sort()).toEqual(
+      [
+        'collect',
+        'timeBoost',
+        'piercing',
+        'explosive',
+        'speed:red',
+        'speed:piercing',
+        'speed:explosive',
+        'strength:red',
+        'strength:piercing',
+        'strength:explosive',
+      ].sort(),
+    )
+    for (const n of SKILL_NODES) {
+      expect(n.name.length).toBeGreaterThan(0)
+      expect(n.describe(1).length).toBeGreaterThan(0)
+      expect(Number.isInteger(n.layout.col) && Number.isInteger(n.layout.row)).toBe(true)
+    }
+    expect(node('collect')).toMatchObject({ trunk: 'general', layout: { col: 0, row: 0 } })
+    expect(node('timeBoost')).toMatchObject({ trunk: 'general', layout: { col: 0, row: 1 }, requires: ['collect'] })
+    expect(node('piercing')).toMatchObject({ trunk: 'balls', layout: { col: 1, row: 0 }, requires: [] })
+    expect(node('explosive')).toMatchObject({ trunk: 'balls', layout: { col: 2, row: 0 }, requires: ['piercing'] })
+    expect(node('speed:explosive')).toMatchObject({ trunk: 'balls', layout: { col: 2, row: -1 } })
+    expect(node('strength:red')).toMatchObject({ trunk: 'balls', layout: { col: 0, row: 1 } })
+  })
+
+  it('describes the effect at a given level in Spanish', () => {
+    expect(node('speed:red').describe(1)).toBe('Se mueve ×1,75')
+    expect(node('speed:piercing').describe(4)).toBe('Se mueve ×4')
+    expect(node('strength:red').describe(2)).toBe('Baja 2,5 colores por golpe')
+    expect(node('strength:explosive').describe(3)).toBe('Cada celda de la explosión baja 3,25 colores')
+    expect(node('strength:piercing').describe(1)).toBe('Fuerza 2,75')
+  })
+
+  it('multiplies by 1 + 0.75 per level', () => {
+    expect([0, 1, 2, 3, 4].map(levelMultiplier)).toEqual([1, 1.75, 2.5, 3.25, 4])
   })
 })
 
-describe('defaultSkills / skillLevel', () => {
-  it('starts with nothing bought and multipliers at 1', () => {
+describe('defaultSkills / nodeLevel / maxLevel', () => {
+  it('starts with nothing bought and every track at 0', () => {
     expect(defaultSkills()).toEqual({
       collect: false,
       timeBoost: false,
-      redStrength: 1,
-      redSpeed: 1,
       piercing: false,
       explosive: false,
+      speed: { red: 0, piercing: 0, explosive: 0 },
+      strength: { red: 0, piercing: 0, explosive: 0 },
     })
   })
 
-  it('reports booleans as 0/1 and multipliers as their level', () => {
-    const s = { ...defaultSkills(), collect: true, redSpeed: 3 }
-    expect(skillLevel(s, 'collect')).toBe(1)
-    expect(skillLevel(s, 'timeBoost')).toBe(0)
-    expect(skillLevel(s, 'redSpeed')).toBe(3)
-    expect(skillLevel(s, 'redStrength')).toBe(1)
+  it('reports booleans as 0/1 and tracks as their level', () => {
+    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1 } })
+    expect(nodeLevel(s, 'collect')).toBe(1)
+    expect(nodeLevel(s, 'timeBoost')).toBe(0)
+    expect(nodeLevel(s, 'speed:red')).toBe(3)
+    expect(nodeLevel(s, 'speed:explosive')).toBe(1)
+    expect(nodeLevel(s, 'strength:red')).toBe(0)
+  })
+
+  it('caps booleans at 1 and tracks at 4', () => {
+    expect(maxLevel('collect')).toBe(1)
+    expect(maxLevel('explosive')).toBe(1)
+    expect(maxLevel('speed:red')).toBe(4)
+    expect(maxLevel('strength:piercing')).toBe(4)
+  })
+})
+
+describe('isUnlocked', () => {
+  it('keeps Acelerar locked until Recoger is owned', () => {
+    expect(isUnlocked(defaultSkills(), 'timeBoost')).toBe(false)
+    expect(isUnlocked(withLevels({ collect: true }), 'timeBoost')).toBe(true)
+  })
+
+  it('keeps Explosiva locked until Penetrante is owned', () => {
+    expect(isUnlocked(defaultSkills(), 'explosive')).toBe(false)
+    expect(isUnlocked(withLevels({ piercing: true }), 'explosive')).toBe(true)
+  })
+
+  it('keeps a ball track locked until its ball is owned; red is always owned', () => {
+    expect(isUnlocked(defaultSkills(), 'speed:red')).toBe(true)
+    expect(isUnlocked(defaultSkills(), 'strength:red')).toBe(true)
+    expect(isUnlocked(defaultSkills(), 'speed:piercing')).toBe(false)
+    expect(isUnlocked(withLevels({ piercing: true }), 'speed:piercing')).toBe(true)
+    expect(isUnlocked(withLevels({ piercing: true }), 'strength:explosive')).toBe(false)
+  })
+
+  it('leaves root nodes unlocked', () => {
+    expect(isUnlocked(defaultSkills(), 'collect')).toBe(true)
+    expect(isUnlocked(defaultSkills(), 'piercing')).toBe(true)
   })
 })
 
 describe('nextCost', () => {
-  it('walks the multiplier costs and ends at null', () => {
-    const at = (n: number) => nextCost({ ...defaultSkills(), redStrength: n }, 'redStrength')
-    expect([at(1), at(2), at(3), at(4)]).toEqual([5, 10, 20, null])
+  it('walks a track 8/15/30/60 then null', () => {
+    let s = withLevels({ piercing: true })
+    const seen: (number | null)[] = []
+    for (let i = 0; i < 5; i++) {
+      seen.push(nextCost(s, 'strength:piercing'))
+      if (nextCost(s, 'strength:piercing') !== null) s = buy(s, 'strength:piercing')
+    }
+    expect(seen).toEqual([8, 15, 30, 60, null])
   })
 
   it('returns the cost for unbought booleans and null once bought', () => {
     expect(nextCost(defaultSkills(), 'piercing')).toBe(10)
-    expect(nextCost({ ...defaultSkills(), piercing: true }, 'piercing')).toBeNull()
+    expect(nextCost(withLevels({ piercing: true }), 'piercing')).toBeNull()
   })
 })
 
@@ -66,27 +151,41 @@ describe('canBuy', () => {
   })
 
   it('is false when maxed or owned', () => {
-    expect(canBuy({ ...defaultSkills(), redSpeed: 4 }, 'redSpeed', 999)).toBe(false)
-    expect(canBuy({ ...defaultSkills(), collect: true }, 'collect', 999)).toBe(false)
+    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0 } }), 'speed:red', 999)).toBe(false)
+    expect(canBuy(withLevels({ collect: true }), 'collect', 999)).toBe(false)
+  })
+
+  it('is false for a locked node even with plenty of coins', () => {
+    expect(canBuy(defaultSkills(), 'explosive', 999)).toBe(false)
+    expect(canBuy(defaultSkills(), 'timeBoost', 999)).toBe(false)
+    expect(canBuy(defaultSkills(), 'speed:piercing', 999)).toBe(false)
   })
 })
 
 describe('buy', () => {
-  it('sets booleans and increments multipliers without mutating', () => {
+  it('sets booleans and increments track levels without mutating', () => {
     const base = defaultSkills()
-    const a = buy(base, 'explosive')
-    const b = buy(base, 'redStrength')
-    expect(a.explosive).toBe(true)
-    expect(b.redStrength).toBe(2)
+    const a = buy(base, 'piercing')
+    const b = buy(base, 'strength:red')
+    expect(a.piercing).toBe(true)
+    expect(b.strength.red).toBe(1)
     expect(base).toEqual(defaultSkills())
-    expect(buy(b, 'redStrength').redStrength).toBe(3)
+    expect(buy(b, 'strength:red').strength.red).toBe(2)
+    expect(b.strength.red).toBe(1)
   })
 })
 
-describe('sameSkills', () => {
+describe('sameSkills / cloneSkills', () => {
   it('is true for equal states and false when any field differs', () => {
     expect(sameSkills(defaultSkills(), defaultSkills())).toBe(true)
-    expect(sameSkills(defaultSkills(), { ...defaultSkills(), redSpeed: 2 })).toBe(false)
-    expect(sameSkills(defaultSkills(), { ...defaultSkills(), explosive: true })).toBe(false)
+    expect(sameSkills(defaultSkills(), buy(defaultSkills(), 'speed:red'))).toBe(false)
+    expect(sameSkills(defaultSkills(), withLevels({ explosive: true }))).toBe(false)
+  })
+
+  it('clones deeply', () => {
+    const a = defaultSkills()
+    const b = cloneSkills(a)
+    b.speed.red = 2
+    expect(a.speed.red).toBe(0)
   })
 })
