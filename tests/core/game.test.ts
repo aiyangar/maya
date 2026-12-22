@@ -294,4 +294,14 @@ describe('nextLevel', () => {
     expect(s.level).toBe(CONFIG.MAX_LEVEL)
     expect(s.lifetimeScore).toBe(5)
   })
+
+  it('is idempotent once finished', () => {
+    const s = playing()
+    s.level = CONFIG.MAX_LEVEL
+    s.goldenFound = true
+    s.stats.score = 5
+    nextLevel(s)
+    nextLevel(s)
+    expect(s.lifetimeScore).toBe(5)
+  })
 })

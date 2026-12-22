@@ -62,7 +62,7 @@ export function Hud(props: HudProps) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-4 text-center text-white/90">
-          <h1 className="text-2xl font-light tracking-wide">Completaste los 20 niveles</h1>
+          <h1 className="text-2xl font-light tracking-wide">Completaste todos los niveles</h1>
           <p className="text-sm text-white/60">
             Puntuación total: <span className="tabular-nums text-white/90">{fmt(hud.lifetimeScore)}</span>
           </p>
@@ -75,7 +75,11 @@ export function Hud(props: HudProps) {
   }
 
   const hint =
-    hud.phase === 'placingMine' ? 'Elige dónde detonar la mina' : 'Arrastra desde un hueco abierto para lanzar'
+    hud.phase === 'placingMine'
+      ? 'Elige dónde detonar la mina'
+      : hud.tray === 0
+        ? 'Escucha… las bolitas siguen rompiendo'
+        : 'Arrastra desde un hueco abierto para lanzar'
 
   return (
     <div className="pointer-events-none absolute inset-0 text-xs select-none">

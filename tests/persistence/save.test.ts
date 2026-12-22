@@ -94,3 +94,22 @@ describe('save', () => {
     expect(loadGame()).toBeNull()
   })
 })
+
+describe('blocked storage', () => {
+  it('loadGame returns null and saveGame does not throw when localStorage access throws', () => {
+    const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    })
+    try {
+      expect(loadGame()).toBeNull()
+      expect(() => saveGame(newGame(1))).not.toThrow()
+    } finally {
+      if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
+      else delete (globalThis as { localStorage?: unknown }).localStorage
+    }
+  })
+})

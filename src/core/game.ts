@@ -157,7 +157,7 @@ export function collectBall(s: GameState, ballId: number): boolean {
 }
 
 export function nextLevel(s: GameState): void {
-  if (!s.goldenFound) return
+  if (s.phase === 'finished' || !s.goldenFound) return
   s.lifetimeScore += s.stats.score
   if (s.level >= CONFIG.MAX_LEVEL) {
     s.phase = 'finished'

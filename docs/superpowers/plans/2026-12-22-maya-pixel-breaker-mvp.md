@@ -99,7 +99,7 @@
 - [x] **Step 2: Run** → FAIL.
 - [x] **Step 3: Implement.** Layout per digit: bars stacked at bottom (full digit width, thickness ~10, gap ~5), dots in a row above (square ~10, evenly spaced). Level 20 splits the 80-high box into two stacked positions (dot on top, shell below). Shell = hand-authored pixel pattern (e.g. 16×10 string array) scaled with nearest-neighbour; draw it with an opening so it encloses nothing.
 - [x] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): procedural Maya numeral glyphs`.
+- [x] **Step 5: Commit** `feat(core): procedural Maya numeral glyphs`.
 
 ### Task 3: Level generation (colours, silver)
 
@@ -272,7 +272,7 @@
   - Audio `resume()` on first pointer interaction.
   - HUD (Tailwind, minimal, dark, calm): level shown as "Nivel N", score, coins, ball tray count, Collect button (buy if not owned and affordable; otherwise arm; shows cooldown seconds), "Seguir cámara" button when manual, "Siguiente nivel" prompt after `levelComplete`, closing screen when `finished`. UI copy in Spanish.
 - [x] **Step 4: Run** `pnpm test && pnpm typecheck && pnpm build` → PASS.
-- [ ] **Step 5: Manual browser check** (`pnpm dev`): place mine, camera zooms and eases out; launch, balls break and sound; golden prompt; collect with cooldown; reload restores balls; zoom/pan; level 20 → closing screen (temporarily start a save at level 20 via devtools). List anything that could not be verified.
+- [x] **Step 5: Manual browser check** (`pnpm dev`): place mine, camera zooms and eases out; launch, balls break and sound; golden prompt; collect with cooldown; reload restores balls; zoom/pan; level 20 → closing screen (temporarily start a save at level 20 via devtools). List anything that could not be verified.
 - [x] **Step 6: Commit** `feat(ui): game loop, pointer input, camera control and HUD`.
 
 ### Task 12: Close out

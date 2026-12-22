@@ -119,17 +119,19 @@ export function deserialize(raw: string): GameState | null {
   }
 }
 
-export function saveGame(s: GameState, storage: Storage | undefined = globalThis.localStorage): void {
+export function saveGame(s: GameState, storage?: Storage): void {
   try {
-    storage?.setItem(SAVE_KEY, serialize(s))
+    const st = storage ?? globalThis.localStorage
+    st?.setItem(SAVE_KEY, serialize(s))
   } catch {
     // quota exceeded or storage disabled: autosave is best-effort
   }
 }
 
-export function loadGame(storage: Storage | undefined = globalThis.localStorage): GameState | null {
+export function loadGame(storage?: Storage): GameState | null {
   try {
-    const raw = storage?.getItem(SAVE_KEY)
+    const st = storage ?? globalThis.localStorage
+    const raw = st?.getItem(SAVE_KEY)
     return raw ? deserialize(raw) : null
   } catch {
     return null

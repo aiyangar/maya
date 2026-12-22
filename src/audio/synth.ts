@@ -1,7 +1,7 @@
 import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
 import { lydianFrequency } from './scale'
-import { VoiceLimiter } from './voiceLimiter'
+import { VoiceLimiter, type VoiceClass } from './voiceLimiter'
 
 const C3 = 130.81
 const E4 = 329.63
@@ -23,6 +23,7 @@ interface ToneSpec {
 
 interface Plan {
   key: string
+  voiceClass: VoiceClass
   duration: number
   tones: ToneSpec[]
 }
@@ -34,7 +35,8 @@ function plan(e: GameEvent): Plan | null {
     case 'break': {
       const f = lydianFrequency(e.colour)
       return {
-        key: noteKey([f]),
+        key: `break:${noteKey([f])}`,
+        voiceClass: 'normal',
         duration: 0.65,
         tones: [
           { freq: f, type: 'triangle', peak: 0.18, attack: 0.005, decay: 0.6 },
@@ -46,14 +48,16 @@ function plan(e: GameEvent): Plan | null {
     case 'drop': {
       const f = lydianFrequency(e.colour)
       return {
-        key: noteKey([f]),
+        key: `hit:${noteKey([f])}`,
+        voiceClass: 'minor',
         duration: 0.2,
         tones: [{ freq: f, type: 'sine', peak: 0.25 * 0.35, attack: 0.005, decay: 0.15, lowpass: 1200 }],
       }
     }
     case 'white':
       return {
-        key: noteKey([C3]),
+        key: `hit:${noteKey([C3])}`,
+        voiceClass: 'minor',
         duration: 0.15,
         tones: [{ freq: C3, type: 'sine', peak: 0.04, attack: 0.005, decay: 0.1 }],
       }
@@ -61,6 +65,7 @@ function plan(e: GameEvent): Plan | null {
       const freqs = [lydianFrequency(1), E4, FS4, B4]
       return {
         key: noteKey(freqs),
+        voiceClass: 'priority',
         duration: 2.1,
         tones: freqs.map((freq) => ({ freq, type: 'sine' as const, peak: 0.06, attack: 0.01, decay: 2 })),
       }
@@ -68,6 +73,7 @@ function plan(e: GameEvent): Plan | null {
     case 'silver':
       return {
         key: noteKey([B5, FS6]),
+        voiceClass: 'priority',
         duration: 0.9,
         tones: [
           { freq: B5, type: 'sine', peak: 0.05, attack: 0.003, decay: 0.8 },
@@ -77,18 +83,21 @@ function plan(e: GameEvent): Plan | null {
     case 'silverRevealed':
       return {
         key: noteKey([FS6]),
+        voiceClass: 'priority',
         duration: 0.5,
         tones: [{ freq: FS6, type: 'sine', peak: 0.025, attack: 0.005, decay: 0.45 }],
       }
     case 'ballEarned':
       return {
         key: noteKey([G5]),
+        voiceClass: 'priority',
         duration: 0.35,
         tones: [{ freq: G5, type: 'triangle', peak: 0.06, attack: 0.003, decay: 0.3, lowpass: 2400 }],
       }
     case 'mine':
       return {
         key: 'mine',
+        voiceClass: 'priority',
         duration: 0.45,
         tones: [{ freq: 110, endFreq: 55, type: 'sine', peak: 0.12, attack: 0.01, decay: 0.4 }],
       }
@@ -131,7 +140,7 @@ function startTone(ctx: AudioContext, dest: AudioNode, t: number, spec: ToneSpec
 export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): void } {
   let ctx: AudioContext | null = null
   let input: AudioNode | null = null
-  const limiter = new VoiceLimiter(CONFIG.MAX_VOICES, CONFIG.SAME_NOTE_MIN_INTERVAL_S)
+  const limiter = new VoiceLimiter(CONFIG.MAX_VOICES, CONFIG.SAME_NOTE_MIN_INTERVAL_S, CONFIG.MAX_HIT_VOICES)
 
   return {
     async resume() {
@@ -144,14 +153,14 @@ export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): vo
         master.connect(ctx.destination)
         input = compressor
       }
-      if (ctx.state === 'suspended') await ctx.resume()
+      if (ctx.state !== 'running') await ctx.resume()
     },
     play(e) {
-      if (!ctx || !input) return
+      if (!ctx || !input || ctx.state !== 'running') return
       const p = plan(e)
       if (!p) return
       const now = ctx.currentTime
-      if (!limiter.tryAcquire(p.key, now, p.duration)) return
+      if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass)) return
       for (const tone of p.tones) startTone(ctx, input, now, tone)
     },
   }
