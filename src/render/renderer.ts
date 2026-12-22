@@ -179,6 +179,10 @@ function drawBalls(ctx: CanvasRenderingContext2D, s: GameState): void {
   for (const ball of s.balls) {
     const bx = ball.x + ball.vx * s.accumulator
     const by = ball.y + ball.vy * s.accumulator
+    if (ball.kind === 'piercing') {
+      drawPiercingBall(ctx, ball, bx, by)
+      continue
+    }
     const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
     glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`)
     glow.addColorStop(0.6, `rgba(${r}, ${g}, ${b}, 0.9)`)
@@ -188,6 +192,33 @@ function drawBalls(ctx: CanvasRenderingContext2D, s: GameState): void {
     ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2)
     ctx.fill()
   }
+}
+
+const PIERCING_STREAK_CELLS = 1.2
+
+function drawPiercingBall(ctx: CanvasRenderingContext2D, ball: GameState['balls'][number], bx: number, by: number): void {
+  const speed = Math.hypot(ball.vx, ball.vy)
+  if (speed > 0) {
+    const tx = bx - (ball.vx / speed) * PIERCING_STREAK_CELLS
+    const ty = by - (ball.vy / speed) * PIERCING_STREAK_CELLS
+    const streak = ctx.createLinearGradient(bx, by, tx, ty)
+    streak.addColorStop(0, 'rgba(207, 227, 255, 0.55)')
+    streak.addColorStop(1, 'rgba(207, 227, 255, 0)')
+    ctx.strokeStyle = streak
+    ctx.lineWidth = BALL_RADIUS * 1.4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(bx, by)
+    ctx.lineTo(tx, ty)
+    ctx.stroke()
+  }
+  const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
+  glow.addColorStop(0, '#cfe3ff')
+  glow.addColorStop(1, 'rgba(170, 200, 255, 0.35)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
 }
 
 function drawHalo(ctx: CanvasRenderingContext2D, golden: { x: number; y: number }, t: number): void {

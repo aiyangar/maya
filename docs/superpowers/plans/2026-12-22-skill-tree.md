@@ -117,8 +117,8 @@
 ### Task 9: Ball type selector and piercing visuals (`feature/piercing-ball`)
 
 **Files:** Modify `src/ui/Hud.tsx`, `src/ui/useGame.ts`, `src/ui/GameCanvas.tsx`, `src/render/renderer.ts`.
-- [ ] **Step 1:** HUD chips for unlocked kinds ("Roja", "Penetrante", "Explosiva" when delivered), selected kind used by launches; renderer draws piercing balls pale silver-blue with a short streak along −v.
-- [ ] **Step 2:** Verify suite + controller browser check. **Step 3: Commit** `feat(ui): choose the ball type before launching`.
+- [x] **Step 1:** HUD chips for unlocked kinds ("Roja", "Penetrante", "Explosiva" when delivered), selected kind used by launches; renderer draws piercing balls pale silver-blue with a short streak along −v.
+- [x] **Step 2:** Verify suite + controller browser check. **Step 3: Commit** `feat(ui): choose the ball type before launching`.
 
 ### Task 10: Explosive ball (`feature/explosive-ball`)
 
