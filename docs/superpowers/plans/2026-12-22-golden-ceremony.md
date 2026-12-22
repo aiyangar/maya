@@ -79,9 +79,9 @@
   - `timeScale(c: Ceremony): number` — idle 1; approach eases 1 → SLOW over EASE_IN (smoothstep); impact SLOW; return eases SLOW → 1 over EASE_OUT.
   - `cameraOverride(c: Ceremony, viewW: number, viewH: number): CameraTarget | null` — approach/impact: centre `(x+0.5, y+0.5)`, zoom `min(viewW, viewH) / CEREMONY_CELLS_ACROSS`; else null.
   - `isLocked(c: Ceremony): boolean` (phase ≠ idle), `duckGain(c: Ceremony): number` (approach/impact `CEREMONY_DUCK_GAIN`, return eases back to 1, idle 1), `justEnded(prev: Ceremony, next: Ceremony): boolean` (return → idle).
-- [ ] **Step 1: Failing tests:** full timeline (start → approach scale reaches 0.2 by 0.3 s → broken → impact holds 1.5 s → return → idle with scale back to 1 at 0.8 s; `justEnded` true exactly once); fallback (`onGoldenBroken` from idle → impact); `startCeremony` ignored when not idle; dtReal 5 s clamps (one step advances ≤ 0.1 s); savedCamera preserved for manual camera (Review Focus 3); cameraOverride zoom for 900×600 = 600/9.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (pure, no DOM). **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(ui): golden ceremony state machine`.
+- [x] **Step 1: Failing tests:** full timeline (start → approach scale reaches 0.2 by 0.3 s → broken → impact holds 1.5 s → return → idle with scale back to 1 at 0.8 s; `justEnded` true exactly once); fallback (`onGoldenBroken` from idle → impact); `startCeremony` ignored when not idle; dtReal 5 s clamps (one step advances ≤ 0.1 s); savedCamera preserved for manual camera (Review Focus 3); cameraOverride zoom for 900×600 = 600/9.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (pure, no DOM). **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(ui): golden ceremony state machine`.
 
 ### Task 4: Ceremony audio
 
