@@ -3,7 +3,6 @@ import {
   applyHit,
   createBoard,
   destroyCell,
-  hitsToDrop,
   idx,
   inBounds,
   isOpen,
@@ -41,21 +40,17 @@ describe('board basics', () => {
 })
 
 describe('hit rules', () => {
-  it('hitsToDrop is n+1', () => {
-    expect([1, 2, 3, 4, 5, 6, 7].map(hitsToDrop)).toEqual([2, 3, 4, 5, 6, 7, 8])
-  })
-
-  it('a violet cell takes 35 hits: 6 drops then a break', () => {
+  it('a violet cell takes 8 hits: reveal, 6 drops one colour each, then a break', () => {
     const board = boardWith(Cell.Violet)
     const outcomes: string[] = []
-    let calls = 0
+    const colours: number[] = []
     while (board.kind[idx(board, 5, 5)] !== Cell.Empty) {
-      outcomes.push(applyHit(board, 5, 5, 1).outcome)
-      calls++
+      const r = applyHit(board, 5, 5, 1)
+      outcomes.push(r.outcome)
+      colours.push(r.colourBefore)
     }
-    expect(calls).toBe(35)
-    expect(outcomes[outcomes.length - 1]).toBe('break')
-    expect(outcomes.filter((o) => o === 'drop')).toHaveLength(6)
+    expect(outcomes).toEqual(['hit', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'break'])
+    expect(colours).toEqual([7, 7, 6, 5, 4, 3, 2, 1])
   })
 
   it('a red cell breaks on the second hit, the first one revealing it', () => {
@@ -63,21 +58,24 @@ describe('hit rules', () => {
     const first = applyHit(board, 5, 5, 1)
     expect(first.outcome).toBe('hit')
     expect(first.firstReveal).toBe(true)
+    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Red)
     expect(applyHit(board, 5, 5, 1).outcome).toBe('break')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
-  it('a green cell drops to yellow after 5 hits and resets hits', () => {
+  it('a green cell: reveal, then yellow, orange, red, break — 5 hits', () => {
     const board = boardWith(Cell.Green)
-    for (let i = 0; i < 4; i++) {
-      expect(applyHit(board, 5, 5, 1).outcome).toBe('hit')
+    const i = idx(board, 5, 5)
+    expect(applyHit(board, 5, 5, 1).outcome).toBe('hit')
+    expect(board.kind[i]).toBe(Cell.Green)
+    const after: number[] = []
+    for (let k = 0; k < 3; k++) {
+      expect(applyHit(board, 5, 5, 1).outcome).toBe('drop')
+      after.push(board.kind[i])
     }
-    expect(board.hits[idx(board, 5, 5)]).toBe(4)
-    const last = applyHit(board, 5, 5, 1)
-    expect(last.outcome).toBe('drop')
-    expect(last.colourBefore).toBe(Cell.Green)
-    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Yellow)
-    expect(board.hits[idx(board, 5, 5)]).toBe(0)
+    expect(after).toEqual([Cell.Yellow, Cell.Orange, Cell.Red])
+    expect(applyHit(board, 5, 5, 1).outcome).toBe('break')
+    expect(board.kind[i]).toBe(Cell.Empty)
   })
 
   it('first hit reveals the cell, later hits do not', () => {
@@ -137,24 +135,24 @@ describe('hit rules', () => {
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
-  it('damage 3 drops an orange cell to red in one call', () => {
+  it('the reveal hit only reveals, whatever the damage', () => {
     const board = boardWith(Cell.Orange)
     const r = applyHit(board, 5, 5, 3)
-    expect(r.outcome).toBe('drop')
-    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Red)
-    expect(board.hits[idx(board, 5, 5)]).toBe(0)
-  })
-
-  it('excess damage does not carry over to the next colour', () => {
-    const board = boardWith(Cell.Yellow)
-    applyHit(board, 5, 5, 100)
+    expect(r.outcome).toBe('hit')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Orange)
-    expect(board.hits[idx(board, 5, 5)]).toBe(0)
   })
 
-  it('a red cell breaks when the damage covers both hits', () => {
-    const board = boardWith(Cell.Red)
-    expect(applyHit(board, 5, 5, 2).outcome).toBe('break')
+  it('damage 2 on a revealed violet drops two colours', () => {
+    const board = boardWith(Cell.Violet)
+    board.revealed[idx(board, 5, 5)] = 1
+    expect(applyHit(board, 5, 5, 2).outcome).toBe('drop')
+    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Blue)
+  })
+
+  it('damage at least the colour breaks a revealed cell', () => {
+    const board = boardWith(Cell.Yellow)
+    board.revealed[idx(board, 5, 5)] = 1
+    expect(applyHit(board, 5, 5, 3).outcome).toBe('break')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
