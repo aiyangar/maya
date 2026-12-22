@@ -13,6 +13,7 @@ const G5 = 783.99
 const B5 = 987.77
 const C6 = 1046.5
 const FS6 = 1479.98
+const B6 = 1975.53
 
 interface ToneSpec {
   freq: number
@@ -134,6 +135,13 @@ function plan(e: GameEvent): Plan | null {
         duration: 0.2,
         tones: [{ freq: 180, endFreq: 90, type: 'sine', peak: 0.06, attack: 0.005, decay: 0.15 }],
       }
+    case 'sight':
+      return {
+        key: 'sight',
+        voiceClass: 'normal',
+        duration: 0.55,
+        tones: [FS6, B6].map((freq) => ({ freq, type: 'sine' as const, peak: 0.02, attack: 0.01, decay: 0.5 })),
+      }
     case 'glyphRevealed':
       return {
         key: noteKey([C5, G5]),
@@ -143,7 +151,6 @@ function plan(e: GameEvent): Plan | null {
       }
     case 'edge':
     case 'levelComplete':
-    case 'sight':
       return null
   }
 }

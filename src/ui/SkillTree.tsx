@@ -18,7 +18,7 @@ const BALL_COLOR: Record<BallKindId, string> = {
   rook: '#2fd4c4',
   seer: '#b48cff',
 }
-const TRACK_MARK = { speed: '↑', strength: '✦', sight: '◎' } as const
+const TRACK_MARK = { speed: '↑', strength: '✦', sight: '◉' } as const
 const GENERAL_ICON: Partial<Record<NodeId, string>> = { collect: '↩', timeBoost: '»' }
 
 const TRUNKS: { id: SkillNode['trunk']; label: string }[] = [

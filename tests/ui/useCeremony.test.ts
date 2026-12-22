@@ -3,8 +3,8 @@ import type { Camera } from '../../src/render/camera'
 import { CONFIG } from '../../src/core/config'
 import { createCeremony, onGoldenBroken, startCeremony, stepCeremony } from '../../src/ui/ceremony'
 import type { Ceremony } from '../../src/ui/ceremony'
-import { BLAST_DURATION_S, BURST_DURATION_S } from '../../src/render/renderer'
-import { MAX_BLASTS, addBlast, ageBlasts, ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
+import { BLAST_DURATION_S, BURST_DURATION_S, SIGHT_DURATION_S } from '../../src/render/renderer'
+import { MAX_BLASTS, MAX_SIGHTS, addBlast, addSight, ageBlasts, ageSights, ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
 
 const manualCam: Camera = { cx: 5, cy: 6, zoom: 7, mode: 'manual' }
 const autoCam: Camera = { cx: 30, cy: 40, zoom: 3, mode: 'auto' }
@@ -114,5 +114,32 @@ describe('blasts', () => {
   it('ignores other events', () => {
     const blasts = [{ x: 1, y: 1, age: 0 }]
     expect(addBlast(blasts, { type: 'golden', x: 3, y: 4 })).toBe(blasts)
+  })
+})
+
+describe('sight rings', () => {
+  it('lasts 0.4 s', () => {
+    expect(SIGHT_DURATION_S).toBe(0.4)
+  })
+
+  it('ages every ring and drops the expired ones', () => {
+    const rings = [
+      { x: 1, y: 2, radius: 5, age: 0 },
+      { x: 3, y: 4, radius: 5, age: SIGHT_DURATION_S - 0.01 },
+    ]
+    expect(ageSights(rings, 0.1)).toEqual([{ x: 1, y: 2, radius: 5, age: 0.1 }])
+  })
+
+  it('adds a ring carrying the event radius and keeps only the newest MAX_SIGHTS', () => {
+    let rings = addSight([], { type: 'sight', x: 5, y: 6, radius: 7.5 })
+    expect(rings).toEqual([{ x: 5, y: 6, radius: 7.5, age: 0 }])
+    for (let i = 0; i < MAX_SIGHTS + 3; i++) rings = addSight(rings, { type: 'sight', x: i, y: 0, radius: 5 })
+    expect(rings).toHaveLength(MAX_SIGHTS)
+    expect(rings[rings.length - 1].x).toBe(MAX_SIGHTS + 2)
+  })
+
+  it('ignores other events', () => {
+    const rings = [{ x: 1, y: 1, radius: 5, age: 0 }]
+    expect(addSight(rings, { type: 'blast', x: 3, y: 4 })).toBe(rings)
   })
 })
