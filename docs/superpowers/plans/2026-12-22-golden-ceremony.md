@@ -117,4 +117,4 @@
 - [x] **Step 5: Commit** `feat(ui): stage the golden break as a slow-motion ceremony`.
 
 ### Task 7: Close out
-- [ ] `pnpm test && pnpm typecheck && pnpm lint && pnpm build`; whole-branch review; push `feature/golden-ceremony`; PR with base `feature/maya-mvp` (stacked on #1). No merge without user confirmation.
+- [x] `pnpm test && pnpm typecheck && pnpm lint && pnpm build`; whole-branch review; push `feature/golden-ceremony`; PR with base `feature/maya-mvp` (stacked on #1). No merge without user confirmation.

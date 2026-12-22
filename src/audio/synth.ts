@@ -194,7 +194,7 @@ export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): vo
       for (const tone of p.tones) startTone(ctx, p.voiceClass === 'priority' ? input : duckBus, now, tone)
     },
     setDuck(gain) {
-      if (!ctx || !duckBus || Math.abs(gain - lastDuck) <= 0.01) return
+      if (!ctx || !duckBus || (Math.abs(gain - lastDuck) <= 0.01 && !(gain === 1 && lastDuck !== 1))) return
       lastDuck = gain
       const now = ctx.currentTime
       const param = duckBus.gain

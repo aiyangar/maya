@@ -110,7 +110,7 @@ export function Hud(props: HudProps) {
           <div className={`pointer-events-auto flex flex-col items-center gap-2 ${panel}`}>
             <p className="text-sm text-amber-200/90">¡Encontraste el Pixel Dorado!</p>
             <div className="flex gap-2">
-              <button className={button} disabled={hud.locked} onClick={props.onNextLevel}>
+              <button className={button} onClick={props.onNextLevel}>
                 Siguiente nivel
               </button>
               <button className={button} onClick={props.onDismissComplete}>

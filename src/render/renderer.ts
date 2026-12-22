@@ -7,8 +7,9 @@ import { edgeIndicator } from './indicator'
 
 type Aim = { x: number; y: number; angle: number }
 type Rgb = readonly [number, number, number]
-type Burst = { x: number; y: number; age: number }
-type Fx = { burst: Burst | null }
+export type Burst = { x: number; y: number; age: number }
+export type Flash = { x: number; y: number; age: number }
+type Fx = { burst: Burst | null; flash?: Flash | null }
 
 const FOG: Rgb = [0, 0, 0]
 const OPEN_SPACE: Rgb = [0x1b, 0x26, 0x22]
@@ -27,7 +28,7 @@ const RAINBOW: Record<number, Rgb> = {
 
 const BALL_RADIUS = 0.35
 const GRID_MIN_ZOOM = 12
-const BURST_DURATION = 1.5
+export const BURST_DURATION_S = CONFIG.CEREMONY_BURST_S
 const BURST_SPARKS = 12
 
 let offscreen: HTMLCanvasElement | null = null
@@ -128,6 +129,7 @@ export function drawFrame(
   if (aim) drawAim(ctx, aim, cam.zoom)
   drawBalls(ctx, s)
   if (fx?.burst) drawBurst(ctx, fx.burst)
+  if (fx?.flash) drawFlash(ctx, fx.flash)
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   if (golden) drawEdgeArrow(ctx, golden, cam, viewW, viewH, t)
@@ -202,9 +204,26 @@ function drawHalo(ctx: CanvasRenderingContext2D, golden: { x: number; y: number 
   ctx.globalCompositeOperation = 'source-over'
 }
 
+function drawFlash(ctx: CanvasRenderingContext2D, flash: Flash): void {
+  if (flash.age >= CONFIG.REVEAL_FLASH_S || flash.age < 0) return
+  const alpha = 1 - flash.age / CONFIG.REVEAL_FLASH_S
+  const cx = flash.x + 0.5
+  const cy = flash.y + 0.5
+  const radius = 0.5 + flash.age * 8
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+  grad.addColorStop(0, `rgba(255, 244, 200, ${alpha})`)
+  grad.addColorStop(1, 'rgba(245, 197, 66, 0)')
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
 function drawBurst(ctx: CanvasRenderingContext2D, burst: Burst): void {
-  if (burst.age >= BURST_DURATION || burst.age < 0) return
-  const alpha = 1 - burst.age / BURST_DURATION
+  if (burst.age >= BURST_DURATION_S || burst.age < 0) return
+  const alpha = 1 - burst.age / BURST_DURATION_S
   const cx = burst.x + 0.5
   const cy = burst.y + 0.5
   ctx.globalCompositeOperation = 'lighter'

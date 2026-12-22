@@ -69,7 +69,7 @@ export function useGame() {
   const needsFitRef = useRef(true)
   const aimRef = useRef<Aim | null>(null)
   const armedRef = useRef(false)
-  const { ceremonyRef, burstRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
+  const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() => takeSnapshot(initial, false, false, false))
   const [showComplete, setShowComplete] = useState(false)
@@ -89,7 +89,7 @@ export function useGame() {
       for (const e of events) {
         synth.play(e)
         if (IMPORTANT_EVENTS.has(e.type)) important = true
-        if (handleCeremonyEvent(e, cameraRef.current)) setShowComplete(true)
+        if (handleCeremonyEvent(e, cameraRef.current).openPanel) setShowComplete(true)
       }
       if (important) refreshHud()
     },
@@ -134,7 +134,7 @@ export function useGame() {
         if (isLocked()) aimRef.current = null
         refreshHud()
       }
-      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current })
+      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current, flash: flashRef.current })
 
       sinceSnapshot += dt
       if (sinceSnapshot >= SNAPSHOT_INTERVAL_S) {
@@ -144,7 +144,7 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, synth])
+  }, [handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
 
   useEffect(() => {
     const save = () => saveGame(stateRef.current)
