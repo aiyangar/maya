@@ -98,13 +98,23 @@ const seer: BallBehavior = {
   },
 }
 
+const lightning: BallBehavior = {
+  blasts: false,
+  antiLock: true,
+  onContact(ball, board, x, y) {
+    // A contact that reveals nothing changes nothing, so it stays silent and counts as an idle bounce.
+    if (board.revealed[idx(board, x, y)] === 1) return { hits: [], pass: false }
+    return { hits: [hitCell(board, x, y, ball.damage)], pass: false }
+  },
+}
+
 export const BEHAVIORS: Record<BallKind, BallBehavior> = {
   red: bounceWithDamage,
   piercing,
   explosive,
   rook: { ...bounceWithDamage, antiLock: false },
   seer,
-  lightning: bounceWithDamage,
+  lightning,
 }
 
 const QUARTER_TURN = Math.PI / 2

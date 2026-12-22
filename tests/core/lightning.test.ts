@@ -103,8 +103,34 @@ describe('lightning ball: own contacts only reveal', () => {
     const first = stepUntil(s, hasContact)
     expect(first).toContainEqual({ type: 'hit', x: 14, y: 10, colour: Cell.Orange })
     expect([s.board.kind[i], s.board.hits[i], s.board.revealed[i]]).toEqual([Cell.Orange, 0, 1])
-    stepUntil(s, hasContact)
+    let later: GameEvent[] = []
+    for (let n = 0; n < 600; n++) later = later.concat(tick(s, CONFIG.PHYSICS_DT))
+    expect(hasContact(later)).toBe(false)
     expect([s.board.kind[i], s.board.hits[i]]).toEqual([Cell.Orange, 0])
+  })
+
+  it('emits no event for a contact that reveals nothing', () => {
+    const s = playing()
+    setCell(s, 52, 50, Cell.Violet, true)
+    const ball = lightning(s, 50, 50, 0)
+    ball.boltCount = 0
+    const events: GameEvent[] = []
+    for (let n = 0; n < 120 && ball.vx > 0; n++) events.push(...tick(s, CONFIG.PHYSICS_DT))
+    expect(ball.vx).toBeLessThan(0)
+    expect(events).toEqual([])
+    expect(s.stats.score).toBe(0)
+  })
+
+  it('counts contacts that reveal nothing as idle bounces so anti-lock nudges the ball', () => {
+    const s = playing()
+    setCell(s, 47, 50, Cell.Violet, true)
+    setCell(s, 53, 50, Cell.Violet, true)
+    const ball = lightning(s, 50, 50, 0)
+    ball.boltCount = 0
+    for (let n = 0; n < 3000 && ball.vy === 0; n++) tick(s, CONFIG.PHYSICS_DT)
+    expect(ball.vy).not.toBe(0)
+    expect(s.board.kind[idx(s.board, 47, 50)]).toBe(Cell.Violet)
+    expect(s.board.kind[idx(s.board, 53, 50)]).toBe(Cell.Violet)
   })
 
   it('reveals a hidden golden on contact and never breaks it', () => {
@@ -150,6 +176,21 @@ describe('lightning ball: bolts', () => {
     }
     expect([s.board.kind[idx(s.board, 12, 10)], s.board.revealed[idx(s.board, 12, 10)]]).toEqual([Cell.Golden, 1])
     expect(s.goldenFound).toBe(false)
+  })
+
+  it('leaves a revealed golden out of the volley so every bolt goes to other cells', () => {
+    const s = playing()
+    setCell(s, 51, 50, Cell.Golden, true)
+    for (const x of [47, 48, 53, 54]) setCell(s, x, 50, Cell.Violet, true)
+    parked(s, 50, 50)
+    const targets = bolts(fire(s)).map((e) => (e.type === 'bolt' ? [e.toX - 0.5, e.toY - 0.5] : []))
+    expect(targets).toEqual([
+      [48, 50],
+      [47, 50],
+      [53, 50],
+      [54, 50],
+    ])
+    expect(s.board.kind[idx(s.board, 51, 50)]).toBe(Cell.Golden)
   })
 
   it('targets the nearest distinct non-white cells within range, ties in row-major order', () => {

@@ -174,9 +174,11 @@ function fireBolts(ball: Ball, board: Board, rng: Rng, dt: number, collisions: C
     if (boltTargets(board, ball.x, ball.y, CONFIG.LIGHTNING_FRONTIER).length === 0) continue
     if (nextFloat(rng) >= CONFIG.LIGHTNING_CHANCE) continue
     const bolt = { fromX: ball.x, fromY: ball.y }
-    for (const i of boltTargets(board, ball.x, ball.y, CONFIG.LIGHTNING_RANGE).slice(0, ball.boltCount)) {
-      // A bolt may reveal the golden but never breaks it.
-      if (board.kind[i] === Cell.Golden && board.revealed[i] === 1) continue
+    // A bolt may reveal the golden but never breaks it.
+    const targets = boltTargets(board, ball.x, ball.y, CONFIG.LIGHTNING_RANGE).filter(
+      (i) => board.kind[i] !== Cell.Golden || board.revealed[i] === 0,
+    )
+    for (const i of targets.slice(0, ball.boltCount)) {
       const cx = i % board.size
       const cy = Math.floor(i / board.size)
       collisions.push({ ballId: ball.id, quiet: false, cx, cy, result: applyHit(board, cx, cy, ball.boltDamage), bolt })
