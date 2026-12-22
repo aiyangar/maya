@@ -1,14 +1,14 @@
 import { CONFIG } from './config'
 
-export type BallKindId = 'red' | 'piercing' | 'explosive' | 'rook' | 'seer'
+export type BallKindId = 'red' | 'piercing' | 'explosive' | 'rook' | 'seer' | 'lightning'
 
-export type StrengthKindId = Exclude<BallKindId, 'seer'>
+export type StrengthKindId = Exclude<BallKindId, 'seer' | 'lightning'>
 
-type TrackKinds = { speed: BallKindId; strength: StrengthKindId; sight: 'seer' }
+type TrackKinds = { speed: BallKindId; strength: StrengthKindId; sight: 'seer'; bolts: 'lightning' }
 
 export type Track = keyof TrackKinds
 
-type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook' | 'seer'
+type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook' | 'seer' | 'lightning'
 
 export type NodeId = FlagId | { [T in Track]: `${T}:${TrackKinds[T]}` }[Track]
 
@@ -19,9 +19,11 @@ export type SkillState = {
   explosive: boolean
   rook: boolean
   seer: boolean
+  lightning: boolean
   speed: Record<BallKindId, number>
   strength: Record<StrengthKindId, number>
   sight: Record<TrackKinds['sight'], number>
+  bolts: Record<TrackKinds['bolts'], number>
 }
 
 export type SkillNode = {
@@ -34,25 +36,40 @@ export type SkillNode = {
   layout: { col: number; row: number }
 }
 
-export const BALL_KINDS: readonly BallKindId[] = ['red', 'piercing', 'explosive', 'rook', 'seer']
+export const BALL_KINDS: readonly BallKindId[] = ['red', 'piercing', 'explosive', 'rook', 'seer', 'lightning']
 
 export function levelMultiplier(level: number): number {
   return 1 + 0.75 * level
+}
+
+export function speedMultiplier(kind: BallKindId, level: number): number {
+  return kind === 'lightning' ? 0.5 + 0.375 * level : levelMultiplier(level)
 }
 
 export function seerSight(level: number): number {
   return CONFIG.SEER_SIGHT_RADIUS + CONFIG.SEER_SIGHT_PER_LEVEL * level
 }
 
-const fmtNum = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 2 })
+const BOLT_POWER_LEVELS = 2
 
-const BALL_COL: Record<BallKindId, number> = { red: 0, piercing: 1, explosive: 2, rook: 3, seer: 4 }
+export function boltDamage(level: number): number {
+  return CONFIG.BALL_DAMAGE * levelMultiplier(Math.min(level, BOLT_POWER_LEVELS))
+}
+
+export function boltCount(level: number): number {
+  return CONFIG.LIGHTNING_BOLTS + Math.max(0, level - BOLT_POWER_LEVELS)
+}
+
+const fmtNum = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 3 })
+
+const BALL_COL: Record<BallKindId, number> = { red: 0, piercing: 1, explosive: 2, rook: 3, seer: 4, lightning: 5 }
 const BALL_NAME: Record<BallKindId, string> = {
   red: 'básica',
   piercing: 'penetrante',
   explosive: 'explosiva',
   rook: 'torre',
   seer: 'vidente',
+  lightning: 'rayo',
 }
 const TRACK_COSTS: Record<BallKindId, number[]> = {
   red: [5, 10, 20, 40],
@@ -60,6 +77,7 @@ const TRACK_COSTS: Record<BallKindId, number[]> = {
   explosive: [8, 15, 30, 60],
   rook: [8, 15, 30, 60],
   seer: [8, 15, 30, 60],
+  lightning: [8, 15, 30, 60],
 }
 const BALL_TRACKS: Record<BallKindId, readonly Track[]> = {
   red: ['speed', 'strength'],
@@ -67,9 +85,10 @@ const BALL_TRACKS: Record<BallKindId, readonly Track[]> = {
   explosive: ['speed', 'strength'],
   rook: ['speed', 'strength'],
   seer: ['speed', 'sight'],
+  lightning: ['speed', 'bolts'],
 }
-const TRACK_NAME: Record<Track, string> = { speed: 'Velocidad', strength: 'Fuerza', sight: 'Videncia' }
-const TRACK_ROW: Record<Track, number> = { speed: -1, strength: 1, sight: 1 }
+const TRACK_NAME: Record<Track, string> = { speed: 'Velocidad', strength: 'Fuerza', sight: 'Videncia', bolts: 'Rayos' }
+const TRACK_ROW: Record<Track, number> = { speed: -1, strength: 1, sight: 1, bolts: 1 }
 
 function describeStrength(kind: BallKindId, level: number): string {
   const mult = fmtNum(levelMultiplier(level))
@@ -78,9 +97,15 @@ function describeStrength(kind: BallKindId, level: number): string {
   return `Baja ${mult} colores por golpe`
 }
 
+function describeBolts(level: number): string {
+  if (level > BOLT_POWER_LEVELS) return `Hasta ${boltCount(level)} rayos`
+  return `Rayos más fuertes (×${fmtNum(levelMultiplier(level))})`
+}
+
 function describeTrack(track: Track, kind: BallKindId, level: number): string {
-  if (track === 'speed') return `Se mueve ×${fmtNum(levelMultiplier(level))}`
+  if (track === 'speed') return `Se mueve ×${fmtNum(speedMultiplier(kind, level))}`
   if (track === 'sight') return `Revela en un radio de ${fmtNum(seerSight(level))} celdas`
+  if (track === 'bolts') return describeBolts(level)
   return describeStrength(kind, level)
 }
 
@@ -152,6 +177,15 @@ export const SKILL_NODES: readonly SkillNode[] = [
     describe: () => 'Revela todo lo oculto alrededor de donde golpea. Fuerza 0,5.',
     layout: { col: 4, row: 0 },
   },
+  {
+    id: 'lightning',
+    trunk: 'balls',
+    name: 'Bolita rayo',
+    costs: [30],
+    requires: ['seer'],
+    describe: () => 'No rompe: solo revela. Cerca de los bloques suelta rayos que sí rompen.',
+    layout: { col: 5, row: 0 },
+  },
   ...BALL_KINDS.flatMap(trackNodes),
 ]
 
@@ -163,14 +197,16 @@ export function defaultSkills(): SkillState {
     explosive: false,
     rook: false,
     seer: false,
-    speed: { red: 0, piercing: 0, explosive: 0, rook: 0, seer: 0 },
+    lightning: false,
+    speed: { red: 0, piercing: 0, explosive: 0, rook: 0, seer: 0, lightning: 0 },
     strength: { red: 0, piercing: 0, explosive: 0, rook: 0 },
     sight: { seer: 0 },
+    bolts: { lightning: 0 },
   }
 }
 
 export function cloneSkills(s: SkillState): SkillState {
-  return { ...s, speed: { ...s.speed }, strength: { ...s.strength }, sight: { ...s.sight } }
+  return { ...s, speed: { ...s.speed }, strength: { ...s.strength }, sight: { ...s.sight }, bolts: { ...s.bolts } }
 }
 
 export function trackOf(id: NodeId): { track: Track; ball: BallKindId } | null {

@@ -3,7 +3,7 @@ import { CONFIG } from '../core/config'
 import { Cell } from '../core/types'
 import type { Board, HitResult } from '../core/types'
 
-export type BallKind = 'red' | 'piercing' | 'explosive' | 'rook' | 'seer'
+export type BallKind = 'red' | 'piercing' | 'explosive' | 'rook' | 'seer' | 'lightning'
 
 export type Ball = {
   id: number
@@ -16,13 +16,16 @@ export type Ball = {
   damage: number
   strength: number
   sight: number
+  boltDamage: number
+  boltCount: number
+  boltTimer: number
 }
 
 export type Sight = { radius: number; revealed: number[] }
 
 export type CellHit = { cx: number; cy: number; result: HitResult; sight?: Sight }
 
-export type Collision = CellHit & { ballId: number; quiet: boolean }
+export type Collision = CellHit & { ballId: number; quiet: boolean; bolt?: { fromX: number; fromY: number } }
 
 export type Contact = { hits: CellHit[]; pass: boolean }
 
@@ -101,6 +104,7 @@ export const BEHAVIORS: Record<BallKind, BallBehavior> = {
   explosive,
   rook: { ...bounceWithDamage, antiLock: false },
   seer,
+  lightning: bounceWithDamage,
 }
 
 const QUARTER_TURN = Math.PI / 2
@@ -135,5 +139,8 @@ export function makeBall(
     damage,
     strength: damage,
     sight,
+    boltDamage: 0,
+    boltCount: 0,
+    boltTimer: 0,
   }
 }

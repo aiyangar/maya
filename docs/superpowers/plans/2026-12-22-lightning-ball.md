@@ -24,9 +24,9 @@
 
 ### Task 1: Core and physics
 **Files:** `src/physics/ball.ts`, `src/physics/step.ts`, `src/core/board.ts` (helpers), `src/core/skills.ts`, `src/core/game.ts`, `src/core/events.ts` (`bolt` event {from x,y; to x,y}), `src/persistence/progress.ts`, `src/core/config.ts`, tests.
-- [ ] **Step 1: Failing tests** for Review Focus 1–4 + catalogue/tracks/costs, launch refused without skill, speed per level, bolt count/damage per level, targets nearest within 6 distinct, silver coin and scoring via bolts.
-- [ ] **Step 2–4:** RED → implement → GREEN.
-- [ ] **Step 5: Commit** `feat(core): lightning ball with frontier bolts`.
+- [x] **Step 1: Failing tests** for Review Focus 1–4 + catalogue/tracks/costs, launch refused without skill, speed per level, bolt count/damage per level, targets nearest within 6 distinct, silver coin and scoring via bolts.
+- [x] **Step 2–4:** RED → implement → GREEN.
+- [x] **Step 5: Commit** `feat(core): lightning ball with frontier bolts`.
 
 ### Task 2: Tree, HUD, visuals, audio
 **Files:** `src/ui/treeLayout.ts` (6th column; tracks Velocidad ↑ and Rayos ⚡), `src/ui/SkillTree.tsx`, `src/ui/Hud.tsx`, `src/ui/useGame.ts`, `src/ui/useCeremony.ts` (bolt fx, capped), `src/render/renderer.ts`, `src/audio/synth.ts`, tests.

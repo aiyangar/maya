@@ -10,7 +10,19 @@ import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
-import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost, seerSight, trackOf } from './skills'
+import {
+  boltCount,
+  boltDamage,
+  buy,
+  canBuy,
+  cloneSkills,
+  defaultSkills,
+  levelMultiplier,
+  nextCost,
+  seerSight,
+  speedMultiplier,
+  trackOf,
+} from './skills'
 import type { NodeId, SkillState } from './skills'
 import type { Rng } from './rng'
 import { Cell } from './types'
@@ -96,10 +108,11 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
   return events
 }
 
-const ballSpeed = (sk: SkillState, kind: BallKind) => CONFIG.BALL_SPEED * levelMultiplier(sk.speed[kind])
+const ballSpeed = (sk: SkillState, kind: BallKind) => CONFIG.BALL_SPEED * speedMultiplier(kind, sk.speed[kind])
 
 function ballDamage(sk: SkillState, kind: BallKind): number {
   if (kind === 'seer') return CONFIG.SEER_DAMAGE
+  if (kind === 'lightning') return 0
   const level = sk.strength[kind]
   if (kind === 'piercing') return CONFIG.PIERCING_STRENGTH + CONFIG.PIERCING_STRENGTH_PER_LEVEL * level
   const base = kind === 'explosive' ? CONFIG.EXPLOSIVE_DAMAGE : CONFIG.BALL_DAMAGE
@@ -109,7 +122,14 @@ function ballDamage(sk: SkillState, kind: BallKind): number {
 function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
   if (kind !== 'red' && !s.skills[kind]) return null
   const sight = kind === 'seer' ? seerSight(s.skills.sight.seer) : 0
-  return makeBall(s.nextBallId, x, y, angleRad, ballSpeed(s.skills, kind), ballDamage(s.skills, kind), kind, sight)
+  const ball = makeBall(s.nextBallId, x, y, angleRad, ballSpeed(s.skills, kind), ballDamage(s.skills, kind), kind, sight)
+  if (kind === 'lightning') setBolts(ball, s.skills)
+  return ball
+}
+
+function setBolts(ball: Ball, sk: SkillState): void {
+  ball.boltDamage = boltDamage(sk.bolts.lightning)
+  ball.boltCount = boltCount(sk.bolts.lightning)
 }
 
 export function launchBall(s: GameState, x: number, y: number, angleRad: number, kind: BallKind = 'red'): boolean {
@@ -141,8 +161,9 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
   for (const { x, y } of blasts) events.push({ type: 'blast', x, y })
 
-  for (const { cx: x, cy: y, result, quiet, sight } of collisions) {
+  for (const { cx: x, cy: y, result, quiet, sight, bolt } of collisions) {
     const { outcome, colourBefore, colourAfter } = result
+    if (bolt) events.push({ type: 'bolt', fromX: bolt.fromX, fromY: bolt.fromY, toX: x + 0.5, toY: y + 0.5 })
     if (sight) pushSight(s, x, y, sight, colourBefore, events)
     if (outcome === 'white') {
       if (!quiet || result.firstReveal) events.push({ type: 'white', x, y })
@@ -222,6 +243,10 @@ export function buySkill(s: GameState, id: NodeId): boolean {
     }
     if (track === 'sight') {
       b.sight = seerSight(s.skills.sight.seer)
+      continue
+    }
+    if (track === 'bolts') {
+      setBolts(b, s.skills)
       continue
     }
     const target = ballSpeed(s.skills, kind)

@@ -51,13 +51,13 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const skills = { ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0, seer: 0 }, collect: true }
+    const skills = { ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0, seer: 0, lightning: 0 }, collect: true }
     const s = newGame(7, 5, { coins: 4, skills })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
-    expect(s.skills).toEqual({ ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0, seer: 0 }, collect: true })
+    expect(s.skills).toEqual({ ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0, rook: 0, seer: 0, lightning: 0 }, collect: true })
   })
 
   it('builds the chosen level board from its numerals', () => {

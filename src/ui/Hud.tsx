@@ -36,6 +36,7 @@ const KIND_DOT: Record<BallKind, string> = {
   explosive: 'bg-[#ffb347]',
   rook: 'bg-[#2fd4c4]',
   seer: 'bg-[#b48cff]',
+  lightning: 'bg-[#ffe14d]',
 }
 
 function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: BallKind): void }) {
