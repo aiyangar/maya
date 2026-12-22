@@ -40,11 +40,11 @@
 - `GameEvent` adds `{ type: 'goldenRevealed'; x: number; y: number }`.
 - `CONFIG` adds `CEREMONY_LOOKAHEAD_STEPS: 60`, `CEREMONY_SLOW_SCALE: 0.2`, `CEREMONY_EASE_IN_S: 0.3`, `CEREMONY_HOLD_S: 1.5`, `CEREMONY_EASE_OUT_S: 0.8`, `CEREMONY_CELLS_ACROSS: 9`, `CEREMONY_DUCK_GAIN: 0.3`.
 
-- [ ] **Step 1: Failing tests:** unrevealed golden + hit → outcome `'goldenRevealed'`, kind stays Golden, revealed 1; second hit → `'golden'`, cell Empty. In `game.test.ts`: the existing golden test now needs two ball hits; first emits `goldenRevealed` (no score, no levelComplete), second emits `golden` + `levelComplete`, score +1.
-- [ ] **Step 2: Run** `pnpm test` → the new expectations FAIL.
-- [ ] **Step 3: Implement.** In `applyHit`, Golden with `revealed` 0 before the hit → reveal only. `physicsStep` maps `goldenRevealed` to its event and `continue`s (no destroy bookkeeping). Synth `plan()` must stay exhaustive: return `null` for `goldenRevealed` for now (Task 4 adds sound).
-- [ ] **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
-- [ ] **Step 5: Commit** `feat(core): golden pixel takes a reveal hit before breaking`.
+- [x] **Step 1: Failing tests:** unrevealed golden + hit → outcome `'goldenRevealed'`, kind stays Golden, revealed 1; second hit → `'golden'`, cell Empty. In `game.test.ts`: the existing golden test now needs two ball hits; first emits `goldenRevealed` (no score, no levelComplete), second emits `golden` + `levelComplete`, score +1.
+- [x] **Step 2: Run** `pnpm test` → the new expectations FAIL.
+- [x] **Step 3: Implement.** In `applyHit`, Golden with `revealed` 0 before the hit → reveal only. `physicsStep` maps `goldenRevealed` to its event and `continue`s (no destroy bookkeeping). Synth `plan()` must stay exhaustive: return `null` for `goldenRevealed` for now (Task 4 adds sound).
+- [x] **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
+- [x] **Step 5: Commit** `feat(core): golden pixel takes a reveal hit before breaking`.
 
 ### Task 2: Impact prediction
 
