@@ -11,7 +11,12 @@ const button =
   'rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/90 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40'
 
 const GOLD = '#f5c542'
-const BALL_COLOR: Record<BallKindId, string> = { red: '#e0503e', piercing: '#cfe3ff', explosive: '#ffb347' }
+const BALL_COLOR: Record<BallKindId, string> = {
+  red: '#e0503e',
+  piercing: '#cfe3ff',
+  explosive: '#ffb347',
+  rook: '#2fd4c4',
+}
 const TRACK_MARK = { speed: '↑', strength: '✦' } as const
 const GENERAL_ICON: Partial<Record<NodeId, string>> = { collect: '↩', timeBoost: '»' }
 
@@ -33,7 +38,7 @@ const gridVars = {
 } as CSSProperties
 
 function ballOf(box: Box): BallKindId | null {
-  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive') return box.node
+  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive' || box.node === 'rook') return box.node
   return trackOf(box.node)?.ball ?? null
 }
 

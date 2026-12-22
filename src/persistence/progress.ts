@@ -24,26 +24,28 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 const isMultiplier = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4
 const isTrackLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4
 
+// Fields added after v3 shipped (the rook) may be missing from older v3 saves and default instead of failing.
 function parseTrack(v: unknown): Record<BallKindId, number> | null {
   if (!isObj(v)) return null
-  const { red, piercing, explosive } = v
-  if (!isTrackLevel(red) || !isTrackLevel(piercing) || !isTrackLevel(explosive)) return null
-  return { red, piercing, explosive }
+  const { red, piercing, explosive, rook = 0 } = v
+  if (!isTrackLevel(red) || !isTrackLevel(piercing) || !isTrackLevel(explosive) || !isTrackLevel(rook)) return null
+  return { red, piercing, explosive, rook }
 }
 
-type Flags = Pick<SkillState, 'collect' | 'timeBoost' | 'piercing' | 'explosive'>
+type Flags = Pick<SkillState, 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook'>
 
 function parseFlags(v: Record<string, unknown>): Flags | null {
-  const { collect, timeBoost, piercing, explosive } = v
+  const { collect, timeBoost, piercing, explosive, rook = false } = v
   if (
     typeof collect !== 'boolean' ||
     typeof timeBoost !== 'boolean' ||
     typeof piercing !== 'boolean' ||
-    typeof explosive !== 'boolean'
+    typeof explosive !== 'boolean' ||
+    typeof rook !== 'boolean'
   ) {
     return null
   }
-  return { collect, timeBoost, piercing, explosive }
+  return { collect, timeBoost, piercing, explosive, rook }
 }
 
 function parseSkillsV3(v: unknown): SkillState {

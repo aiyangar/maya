@@ -26,7 +26,8 @@ describe('skill catalogue', () => {
     expect(node('explosive').costs).toEqual([15])
     expect(node('speed:red').costs).toEqual([5, 10, 20, 40])
     expect(node('strength:red').costs).toEqual([5, 10, 20, 40])
-    for (const k of ['piercing', 'explosive'] as const) {
+    expect(node('rook').costs).toEqual([20])
+    for (const k of ['piercing', 'explosive', 'rook'] as const) {
       expect(node(`speed:${k}`).costs).toEqual([8, 15, 30, 60])
       expect(node(`strength:${k}`).costs).toEqual([8, 15, 30, 60])
     }
@@ -39,12 +40,15 @@ describe('skill catalogue', () => {
         'timeBoost',
         'piercing',
         'explosive',
+        'rook',
         'speed:red',
         'speed:piercing',
         'speed:explosive',
+        'speed:rook',
         'strength:red',
         'strength:piercing',
         'strength:explosive',
+        'strength:rook',
       ].sort(),
     )
     for (const n of SKILL_NODES) {
@@ -56,7 +60,16 @@ describe('skill catalogue', () => {
     expect(node('timeBoost')).toMatchObject({ trunk: 'general', layout: { col: 0, row: 1 }, requires: ['collect'] })
     expect(node('piercing')).toMatchObject({ trunk: 'balls', layout: { col: 1, row: 0 }, requires: [] })
     expect(node('explosive')).toMatchObject({ trunk: 'balls', layout: { col: 2, row: 0 }, requires: ['piercing'] })
+    expect(node('rook')).toMatchObject({
+      trunk: 'balls',
+      name: 'Bolita torre',
+      layout: { col: 3, row: 0 },
+      requires: ['explosive'],
+    })
+    expect(node('rook').describe(1)).toBe('Solo se mueve en horizontal o vertical. Si se atora, espera a que la recojas.')
     expect(node('speed:explosive')).toMatchObject({ trunk: 'balls', layout: { col: 2, row: -1 } })
+    expect(node('speed:rook')).toMatchObject({ trunk: 'balls', layout: { col: 3, row: -1 }, requires: ['rook'] })
+    expect(node('strength:rook')).toMatchObject({ trunk: 'balls', layout: { col: 3, row: 1 }, requires: ['rook'] })
     expect(node('strength:red')).toMatchObject({ trunk: 'balls', layout: { col: 0, row: 1 } })
   })
 
@@ -66,6 +79,8 @@ describe('skill catalogue', () => {
     expect(node('strength:red').describe(2)).toBe('Baja 2,5 colores por golpe')
     expect(node('strength:explosive').describe(3)).toBe('Cada celda de la explosión baja 3,25 colores')
     expect(node('strength:piercing').describe(1)).toBe('Fuerza 2,75')
+    expect(node('strength:rook').describe(2)).toBe('Baja 2,5 colores por golpe')
+    expect(node('speed:rook').describe(1)).toBe('Se mueve ×1,75')
   })
 
   it('multiplies by 1 + 0.75 per level', () => {
@@ -80,13 +95,14 @@ describe('defaultSkills / nodeLevel / maxLevel', () => {
       timeBoost: false,
       piercing: false,
       explosive: false,
-      speed: { red: 0, piercing: 0, explosive: 0 },
-      strength: { red: 0, piercing: 0, explosive: 0 },
+      rook: false,
+      speed: { red: 0, piercing: 0, explosive: 0, rook: 0 },
+      strength: { red: 0, piercing: 0, explosive: 0, rook: 0 },
     })
   })
 
   it('reports booleans as 0/1 and tracks as their level', () => {
-    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1 } })
+    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1, rook: 0 } })
     expect(nodeLevel(s, 'collect')).toBe(1)
     expect(nodeLevel(s, 'timeBoost')).toBe(0)
     expect(nodeLevel(s, 'speed:red')).toBe(3)
@@ -121,6 +137,14 @@ describe('isUnlocked', () => {
     expect(isUnlocked(withLevels({ piercing: true }), 'strength:explosive')).toBe(false)
   })
 
+  it('keeps Torre and its tracks locked until Explosiva and Torre are owned', () => {
+    expect(isUnlocked(withLevels({ piercing: true }), 'rook')).toBe(false)
+    expect(isUnlocked(withLevels({ piercing: true, explosive: true }), 'rook')).toBe(true)
+    expect(isUnlocked(withLevels({ explosive: true }), 'speed:rook')).toBe(false)
+    expect(isUnlocked(withLevels({ rook: true }), 'speed:rook')).toBe(true)
+    expect(isUnlocked(withLevels({ rook: true }), 'strength:rook')).toBe(true)
+  })
+
   it('leaves root nodes unlocked', () => {
     expect(isUnlocked(defaultSkills(), 'collect')).toBe(true)
     expect(isUnlocked(defaultSkills(), 'piercing')).toBe(true)
@@ -151,7 +175,7 @@ describe('canBuy', () => {
   })
 
   it('is false when maxed or owned', () => {
-    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0 } }), 'speed:red', 999)).toBe(false)
+    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0, rook: 0 } }), 'speed:red', 999)).toBe(false)
     expect(canBuy(withLevels({ collect: true }), 'collect', 999)).toBe(false)
   })
 
