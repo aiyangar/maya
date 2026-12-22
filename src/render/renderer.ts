@@ -331,13 +331,14 @@ function drawBolt(ctx: CanvasRenderingContext2D, bolt: BoltFx): void {
   ctx.globalCompositeOperation = 'lighter'
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  ctx.shadowColor = `rgba(200, 230, 255, ${alpha})`
-  ctx.shadowBlur = 0.4
-  ctx.strokeStyle = `rgba(200, 230, 255, ${0.9 * alpha})`
-  ctx.lineWidth = 0.08
   ctx.beginPath()
   ctx.moveTo(pts[0].x, pts[0].y)
   for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y)
+  ctx.strokeStyle = `rgba(170, 210, 255, ${0.3 * alpha})`
+  ctx.lineWidth = 0.3
+  ctx.stroke()
+  ctx.strokeStyle = `rgba(235, 245, 255, ${alpha})`
+  ctx.lineWidth = 0.1
   ctx.stroke()
   ctx.restore()
 }
