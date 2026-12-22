@@ -11,6 +11,7 @@ export type Ball = {
   vx: number
   vy: number
   idleBounces: number
+  damage: number
 }
 
 export type Collision = { ballId: number; cx: number; cy: number; result: HitResult }
@@ -21,7 +22,7 @@ export type BallBehavior = {
 }
 
 export const BEHAVIORS: Record<BallKind, BallBehavior> = {
-  standard: { damage: () => CONFIG.BALL_DAMAGE },
+  standard: { damage: (ball) => ball.damage },
 }
 
 export function makeBall(
@@ -30,6 +31,7 @@ export function makeBall(
   cellY: number,
   angleRad: number,
   speed: number,
+  damage: number = CONFIG.BALL_DAMAGE,
 ): Ball {
   return {
     id,
@@ -39,5 +41,6 @@ export function makeBall(
     vx: Math.cos(angleRad) * speed,
     vy: Math.sin(angleRad) * speed,
     idleBounces: 0,
+    damage,
   }
 }

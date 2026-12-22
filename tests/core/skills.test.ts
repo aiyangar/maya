@@ -21,8 +21,8 @@ describe('skill catalogue', () => {
     }
   })
 
-  it('delivers collect and timeBoost', () => {
-    expect([...deliveredSkills]).toEqual(['collect', 'timeBoost'])
+  it('delivers collect, timeBoost and the red upgrades', () => {
+    expect([...deliveredSkills]).toEqual(['collect', 'timeBoost', 'redStrength', 'redSpeed'])
   })
 })
 

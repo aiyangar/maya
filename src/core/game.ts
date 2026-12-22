@@ -93,7 +93,7 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
 export function launchBall(s: GameState, x: number, y: number, angleRad: number): boolean {
   if (s.phase !== 'playing' || s.tray <= 0) return false
   if (!inBounds(s.board, x, y) || !isOpen(s.board, x, y)) return false
-  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED))
+  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength))
   s.tray -= 1
   return true
 }
@@ -160,6 +160,17 @@ export function buySkill(s: GameState, id: SkillId): boolean {
   if (!canBuy(s.skills, id, s.coins)) return false
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
+  if (id === 'redStrength') {
+    for (const b of s.balls) if (b.kind === 'standard') b.damage = s.skills.redStrength
+  } else if (id === 'redSpeed') {
+    const target = CONFIG.BALL_SPEED * s.skills.redSpeed
+    for (const b of s.balls) {
+      const mag = Math.hypot(b.vx, b.vy)
+      if (b.kind !== 'standard' || mag === 0) continue
+      b.vx *= target / mag
+      b.vy *= target / mag
+    }
+  }
   return true
 }
 
