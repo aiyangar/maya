@@ -57,12 +57,6 @@ describe('classifyPointerDown', () => {
   it('does not collect when not armed', () => {
     expect(classifyPointerDown(playing(), { x: 10, y: 10 }, false, 3)).toBe('aim')
   })
-
-  it('pans when finished', () => {
-    const s = playing()
-    s.phase = 'finished'
-    expect(classifyPointerDown(s, { x: 10, y: 10 }, true, 3)).toBe('pan')
-  })
 })
 
 describe('nearestBall', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
-import { buySkill, collectBall, launchBall, newGame, nextLevel, placeMine, tick } from '../../src/core/game'
+import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
 import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
@@ -50,17 +50,16 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const s = newGame(7, 5, { coins: 4, skills: { collect: true }, lifetimeScore: 120 })
+    const s = newGame(7, 5, { coins: 4, skills: { collect: true } })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
     expect(s.skills).toEqual({ collect: true })
-    expect(s.lifetimeScore).toBe(120)
   })
 
   it('builds the chosen level board from its numerals', () => {
-    const s = newGame(7, 5, { coins: 0, skills: { collect: false }, lifetimeScore: 0 })
+    const s = newGame(7, 5, { coins: 0, skills: { collect: false } })
     const mask = numeralMask(5, CONFIG.BOARD_SIZE)
     for (let i = 0; i < mask.length; i++) {
       expect(s.board.kind[i] === Cell.White).toBe(mask[i] === 1)
@@ -69,7 +68,7 @@ describe('newGame', () => {
 
   it('copies carried skills instead of aliasing them', () => {
     const skills = { collect: false }
-    const s = newGame(7, 5, { coins: 0, skills, lifetimeScore: 0 })
+    const s = newGame(7, 5, { coins: 0, skills })
     s.skills.collect = true
     expect(skills.collect).toBe(false)
   })
@@ -326,58 +325,5 @@ describe('skills', () => {
     const s = playing()
     s.skills.collect = true
     expect(collectBall(s, 99)).toBe(false)
-  })
-})
-
-describe('nextLevel', () => {
-  it('is a no-op until golden is found', () => {
-    const s = playing()
-    nextLevel(s)
-    expect(s.level).toBe(0)
-    expect(s.phase).toBe('playing')
-  })
-
-  it('advances to the next level keeping coins and skills', () => {
-    const s = playing()
-    s.level = 3
-    s.goldenFound = true
-    s.coins = 4
-    s.skills.collect = true
-    s.stats.score = 50
-    s.lifetimeScore = 10
-    s.balls.push(makeBall(1, 5, 5, 0, 1))
-    s.time = 77
-    nextLevel(s)
-    expect(s.level).toBe(4)
-    expect(s.phase).toBe('placingMine')
-    expect(s.tray).toBe(0)
-    expect(s.balls).toEqual([])
-    expect(s.coins).toBe(4)
-    expect(s.skills.collect).toBe(true)
-    expect(s.lifetimeScore).toBe(60)
-    expect(s.stats.score).toBe(0)
-    expect(s.goldenFound).toBe(false)
-    expect(s.collectReadyAt).toBe(77)
-  })
-
-  it('finishes after the last level', () => {
-    const s = playing()
-    s.level = CONFIG.MAX_LEVEL
-    s.goldenFound = true
-    s.stats.score = 5
-    nextLevel(s)
-    expect(s.phase).toBe('finished')
-    expect(s.level).toBe(CONFIG.MAX_LEVEL)
-    expect(s.lifetimeScore).toBe(5)
-  })
-
-  it('is idempotent once finished', () => {
-    const s = playing()
-    s.level = CONFIG.MAX_LEVEL
-    s.goldenFound = true
-    s.stats.score = 5
-    nextLevel(s)
-    nextLevel(s)
-    expect(s.lifetimeScore).toBe(5)
   })
 })
