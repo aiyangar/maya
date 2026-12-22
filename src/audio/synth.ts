@@ -13,6 +13,7 @@ const G5 = 783.99
 const B5 = 987.77
 const C6 = 1046.5
 const FS6 = 1479.98
+const B6 = 1975.53
 
 interface ToneSpec {
   freq: number
@@ -29,6 +30,7 @@ interface Plan {
   key: string
   voiceClass: VoiceClass
   duration: number
+  minIntervalS?: number
   tones: ToneSpec[]
 }
 
@@ -134,6 +136,14 @@ function plan(e: GameEvent): Plan | null {
         duration: 0.2,
         tones: [{ freq: 180, endFreq: 90, type: 'sine', peak: 0.06, attack: 0.005, decay: 0.15 }],
       }
+    case 'sight':
+      return {
+        key: 'sight',
+        voiceClass: 'minor',
+        duration: 0.3,
+        minIntervalS: 0.25,
+        tones: [FS6, B6].map((freq) => ({ freq, type: 'sine' as const, peak: 0.02, attack: 0.01, decay: 0.25 })),
+      }
     case 'glyphRevealed':
       return {
         key: noteKey([C5, G5]),
@@ -205,7 +215,7 @@ export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): vo
       const p = plan(e)
       if (!p) return
       const now = ctx.currentTime
-      if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass)) return
+      if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass, p.minIntervalS)) return
       for (const tone of p.tones) startTone(ctx, p.voiceClass === 'priority' ? input : duckBus, now, tone)
     },
     setDuck(gain) {
