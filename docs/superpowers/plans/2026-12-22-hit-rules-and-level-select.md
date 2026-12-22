@@ -81,7 +81,7 @@
   - `useGame`: load progress on mount (`loadProgress`), no board load/save. On `levelComplete` → `progress = unlockAfter(progress, level)` + save. On coin change / skill purchase → save. On leaving a level ("Niveles"), level complete, and `pagehide` → add the level's unsaved score delta to `lifetimeScore` and save (avoid double counting: track the score already credited).
   - HUD: "Niveles" button (disabled while ceremony locked). Golden panel: "Siguiente nivel", "Seguir rompiendo", "Niveles". Closing screen button → "Niveles" (back to selector).
 - [x] **Step 4: Verify** `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS.
-- [ ] **Step 5: Manual browser check** (controller, headless Chrome on :5173 with isolated storage): selector on open; level 0 only unlocked on a fresh profile; play → rig golden break → level 1 unlocked and persisted across reload; reload starts at selector (no board resume); "Niveles" mid-level keeps coins; replay level 0 keeps highestUnlocked.
+- [x] **Step 5: Manual browser check** (controller, headless Chrome on :5173 with isolated storage): selector on open; level 0 only unlocked on a fresh profile; play → rig golden break → level 1 unlocked and persisted across reload; reload starts at selector (no board resume); "Niveles" mid-level keeps coins; replay level 0 keeps highestUnlocked.
 - [x] **Step 6: Commit** `feat(ui): level selector and fresh game per visit`.
 
 ### Task 6: Close out
