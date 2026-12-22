@@ -1,0 +1,175 @@
+import { stepBalls } from '../physics/step'
+import { makeBall } from '../physics/ball'
+import type { Ball } from '../physics/ball'
+import { idx, inBounds, isOpen, revealSilverNear } from './board'
+import { CONFIG } from './config'
+import type { GameEvent } from './events'
+import { generateLevel } from './level'
+import { detonateMine, placeGolden } from './mine'
+import { createLevelStats, recordDestroyed } from './progress'
+import type { LevelStats } from './progress'
+import { createRng } from './rng'
+import type { Rng } from './rng'
+import type { Board } from './types'
+
+export type Phase = 'placingMine' | 'playing' | 'finished'
+
+export type GameState = {
+  level: number
+  phase: Phase
+  board: Board
+  balls: Ball[]
+  tray: number
+  nextBallId: number
+  stats: LevelStats
+  lifetimeScore: number
+  coins: number
+  skills: { collect: boolean }
+  collectReadyAt: number
+  time: number
+  accumulator: number
+  goldenFound: boolean
+  rng: Rng
+}
+
+const TIME_EPSILON = 1e-9
+
+export function newGame(seed: number): GameState {
+  const rng = createRng(seed)
+  return {
+    level: 0,
+    phase: 'placingMine',
+    board: generateLevel(0, rng),
+    balls: [],
+    tray: 0,
+    nextBallId: 1,
+    stats: createLevelStats(),
+    lifetimeScore: 0,
+    coins: 0,
+    skills: { collect: false },
+    collectReadyAt: 0,
+    time: 0,
+    accumulator: 0,
+    goldenFound: false,
+    rng,
+  }
+}
+
+function pushRevealed(s: GameState, x: number, y: number, events: GameEvent[]): void {
+  for (const i of revealSilverNear(s.board, x, y, CONFIG.SILVER_REVEAL_RADIUS)) {
+    events.push({ type: 'silverRevealed', x: i % s.board.size, y: Math.floor(i / s.board.size) })
+  }
+}
+
+export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
+  if (s.phase !== 'placingMine') return []
+  const result = detonateMine(s.board, x, y, s.rng)
+  const events: GameEvent[] = [{ type: 'mine', cells: result.destroyed }]
+
+  for (const i of result.destroyed) {
+    recordDestroyed(s.stats, 'mine')
+    pushRevealed(s, i % s.board.size, Math.floor(i / s.board.size), events)
+  }
+  s.coins += result.silverDestroyed
+
+  const exclude = new Set<number>(result.destroyed)
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (inBounds(s.board, x + dx, y + dy)) exclude.add(idx(s.board, x + dx, y + dy))
+    }
+  }
+  placeGolden(s.board, s.rng, exclude)
+
+  s.tray = 1
+  s.phase = 'playing'
+  return events
+}
+
+export function launchBall(s: GameState, x: number, y: number, angleRad: number): boolean {
+  if (s.phase !== 'playing' || s.tray <= 0) return false
+  if (!inBounds(s.board, x, y) || !isOpen(s.board, x, y)) return false
+  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED))
+  s.tray -= 1
+  return true
+}
+
+function physicsStep(s: GameState, events: GameEvent[]): void {
+  const { collisions, edgeBounces } = stepBalls(s.balls, s.board, s.rng, CONFIG.PHYSICS_DT)
+  for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
+
+  for (const { cx: x, cy: y, result } of collisions) {
+    const { outcome, colourBefore } = result
+    if (outcome === 'white') {
+      events.push({ type: 'white', x, y })
+      continue
+    }
+    if (outcome === 'hit' || outcome === 'drop') {
+      events.push({ type: outcome, x, y, colour: colourBefore })
+      continue
+    }
+
+    if (outcome === 'break') events.push({ type: 'break', x, y, colour: colourBefore })
+    else if (outcome === 'golden') {
+      events.push({ type: 'golden', x, y })
+      if (!s.goldenFound) {
+        s.goldenFound = true
+        events.push({ type: 'levelComplete' })
+      }
+    } else {
+      events.push({ type: 'silver', x, y })
+      s.coins += 1
+    }
+
+    const earned = recordDestroyed(s.stats, 'ball')
+    for (let k = 0; k < earned; k++) events.push({ type: 'ballEarned' })
+    s.tray += earned
+    pushRevealed(s, x, y, events)
+  }
+}
+
+export function tick(s: GameState, dtSeconds: number): GameEvent[] {
+  if (s.phase !== 'playing') return []
+  const events: GameEvent[] = []
+  s.accumulator += Math.min(Math.max(dtSeconds, 0), CONFIG.MAX_FRAME_DT)
+  while (s.accumulator >= CONFIG.PHYSICS_DT - TIME_EPSILON) {
+    physicsStep(s, events)
+    s.time += CONFIG.PHYSICS_DT
+    s.accumulator -= CONFIG.PHYSICS_DT
+  }
+  return events
+}
+
+export function buySkill(s: GameState, skill: 'collect'): boolean {
+  if (s.skills[skill] || s.coins < CONFIG.COLLECT_COST) return false
+  s.coins -= CONFIG.COLLECT_COST
+  s.skills[skill] = true
+  return true
+}
+
+export function collectBall(s: GameState, ballId: number): boolean {
+  if (s.phase !== 'playing' || !s.skills.collect || s.time < s.collectReadyAt) return false
+  const at = s.balls.findIndex((b) => b.id === ballId)
+  if (at === -1) return false
+  s.balls.splice(at, 1)
+  s.tray += 1
+  s.collectReadyAt = s.time + CONFIG.COLLECT_COOLDOWN_S
+  return true
+}
+
+export function nextLevel(s: GameState): void {
+  if (!s.goldenFound) return
+  s.lifetimeScore += s.stats.score
+  if (s.level >= CONFIG.MAX_LEVEL) {
+    s.phase = 'finished'
+    return
+  }
+  s.level += 1
+  s.board = generateLevel(s.level, s.rng)
+  s.balls = []
+  s.tray = 0
+  s.stats = createLevelStats()
+  s.goldenFound = false
+  s.accumulator = 0
+  s.collectReadyAt = s.time
+  s.phase = 'placingMine'
+}

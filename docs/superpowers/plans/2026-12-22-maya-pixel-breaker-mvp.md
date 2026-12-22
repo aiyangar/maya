@@ -195,7 +195,7 @@
   - `type GameState = { level: number; phase: Phase; board: Board; balls: Ball[]; tray: number; nextBallId: number; stats: LevelStats; lifetimeScore: number; coins: number; skills: { collect: boolean }; collectReadyAt: number; time: number; accumulator: number; goldenFound: boolean; rng: Rng }`.
   - `newGame(seed: number): GameState` (level 0, `placingMine`), `placeMine(s, x, y): GameEvent[]` (detonate, place golden excluding crater, tray = 1, phase `playing`), `launchBall(s, x, y, angleRad): boolean` (false unless `playing`, tray > 0, cell open), `tick(s, dtSeconds): GameEvent[]` (clamps to `MAX_FRAME_DT`, fixed `PHYSICS_DT` substeps), `buySkill(s, 'collect'): boolean`, `collectBall(s, ballId): boolean`, `nextLevel(s): void` (level+1, fresh board, balls/tray reset, phase `placingMine`; from level 20 → phase `finished`).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `launchBall` before mine, on a non-open cell, or with tray 0 → false; valid launch → true, tray decremented, ball added.
   - Breaking a cell with a ball emits `break`, adds score, and on Fibonacci thresholds emits `ballEarned` and increments `tray`.
   - Destroyed cell within 10 of a hidden silver → `silverRevealed` event.
@@ -203,8 +203,8 @@
   - `buySkill('collect')` with 2 coins → false; with 3 → true, coins 0. `collectBall` without skill → false; with skill → ball removed, tray + 1, `collectReadyAt = time + 30`; second collect at time + 29 → false; at + 30 → true.
   - `tick(s, 5)` advances `time` by exactly `MAX_FRAME_DT` (Review Focus 1).
   - `nextLevel` from level 20 → `finished`; from level 3 → level 4, `placingMine`, tray 0, balls empty, coins and skills kept, `lifetimeScore` includes level score.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): game state orchestration with events and collect skill`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): game state orchestration with events and collect skill`.
 
 ### Task 8: Persistence
 
