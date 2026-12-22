@@ -644,14 +644,27 @@ describe('explosive ball in play', () => {
     expect(events.filter((e) => e.type === 'ballEarned').length).toBeGreaterThan(1)
   })
 
-  it('breaks a revealed golden neighbour and completes the level', () => {
+  it('does not break a revealed golden neighbour: only a direct hit breaks the golden', () => {
     const s = playing()
     reveal(s, 12, 10, Cell.Red)
     reveal(s, 12, 11, Cell.Golden)
     explosiveAt(s)
-    const events = runUntil(s, () => s.goldenFound)
-    expect(events.filter((e) => e.type === 'golden')).toEqual([{ type: 'golden', x: 12, y: 11 }])
-    expect(events.filter((e) => e.type === 'levelComplete')).toHaveLength(1)
+    const events = runUntil(s, () => s.stats.ballDestroyed > 0)
+    events.push(...runUntil(s, () => false))
+    expect(s.board.kind[idx(s.board, 12, 11)]).toBe(Cell.Golden)
+    expect(events.some((e) => e.type === 'golden')).toBe(false)
+    expect(s.goldenFound).toBe(false)
+  })
+
+  it('reveals a hidden golden neighbour without breaking it', () => {
+    const s = playing()
+    reveal(s, 12, 10, Cell.Red)
+    s.board.kind[idx(s.board, 12, 11)] = Cell.Golden
+    explosiveAt(s)
+    const events = runUntil(s, () => s.stats.ballDestroyed > 0)
+    expect(events.filter((e) => e.type === 'goldenRevealed')).toEqual([{ type: 'goldenRevealed', x: 12, y: 11 }])
+    expect(s.board.kind[idx(s.board, 12, 11)]).toBe(Cell.Golden)
+    expect(s.board.revealed[idx(s.board, 12, 11)]).toBe(1)
   })
 
   it('red balls emit no blast', () => {
