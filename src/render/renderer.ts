@@ -154,11 +154,12 @@ function drawAim(ctx: CanvasRenderingContext2D, aim: Aim, zoom: number): void {
 }
 
 function drawBalls(ctx: CanvasRenderingContext2D, s: GameState): void {
+  const [r, g, b] = RAINBOW[Cell.Red]
   for (const ball of s.balls) {
     const glow = ctx.createRadialGradient(ball.x, ball.y, 0, ball.x, ball.y, BALL_RADIUS)
-    glow.addColorStop(0, 'rgba(255, 255, 255, 1)')
-    glow.addColorStop(0.6, 'rgba(255, 255, 255, 0.9)')
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0.35)')
+    glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`)
+    glow.addColorStop(0.6, `rgba(${r}, ${g}, ${b}, 0.9)`)
+    glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.35)`)
     ctx.fillStyle = glow
     ctx.beginPath()
     ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2)
