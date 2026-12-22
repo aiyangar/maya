@@ -81,7 +81,9 @@ function findHit(
   return null
 }
 
-function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Collision[]): number {
+export type Blast = { x: number; y: number }
+
+function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Collision[], blasts: Blast[]): number {
   let edgeBounces = 0
   let timeLeft = dt
   let cx = cellOf(ball.x, board.size)
@@ -120,16 +122,18 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
     }
 
     // A pass-through empties the hit cell, so the same crossing is re-checked against the updated board.
+    const behavior = BEHAVIORS[ball.kind]
     let hit = findHit(board, cx, cy, sx, sy, crossesX, crossesY)
     while (hit !== null) {
-      const { result, pass } = BEHAVIORS[ball.kind].onContact(ball, board, hit.hx, hit.hy)
-      collisions.push({ ballId: ball.id, cx: hit.hx, cy: hit.hy, result })
+      const { hits, pass } = behavior.onContact(ball, board, hit.hx, hit.hy)
+      if (behavior.blasts) blasts.push({ x: hit.hx, y: hit.hy })
+      for (const h of hits) collisions.push({ ballId: ball.id, ...h })
       if (!pass) {
         insetInside(ball, crossesX, crossesY, bx, by, sx, sy)
         if (hit.flipX) ball.vx = -ball.vx
         if (hit.flipY) ball.vy = -ball.vy
         ball.strength = ball.damage
-        if (result.outcome === 'white') countIdleBounce(ball, rng)
+        if (hits.every((h) => h.result.outcome === 'white')) countIdleBounce(ball, rng)
         else ball.idleBounces = 0
         return edgeBounces
       }
@@ -147,9 +151,10 @@ export function stepBalls(
   board: Board,
   rng: Rng,
   dt: number,
-): { collisions: Collision[]; edgeBounces: number } {
+): { collisions: Collision[]; edgeBounces: number; blasts: Blast[] } {
   const collisions: Collision[] = []
+  const blasts: Blast[] = []
   let edgeBounces = 0
-  for (const ball of balls) edgeBounces += stepBall(ball, board, rng, dt, collisions)
-  return { collisions, edgeBounces }
+  for (const ball of balls) edgeBounces += stepBall(ball, board, rng, dt, collisions, blasts)
+  return { collisions, edgeBounces, blasts }
 }

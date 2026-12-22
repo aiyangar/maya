@@ -123,8 +123,8 @@
 ### Task 10: Explosive ball (`feature/explosive-ball`)
 
 **Files:** Modify `src/physics/step.ts`, `src/core/skills.ts` (deliver explosive), `src/render/renderer.ts` (orange pulsing ball + small blast ring on contact via a collision-driven fx), `src/core/game.ts` if needed; tests.
-- [ ] **Step 1: Failing tests:** contact on a revealed red surrounded by 8 revealed reds → all 9 destroyed, 9 collisions reported, ball bounced; hidden neighbours only revealed; off-board neighbours skipped at a corner and white neighbours revealed only, no throw (Review Focus 2); revealed golden neighbour breaks and `predictGoldenImpact` sees it; revealed silver neighbour pays a coin in game.
-- [ ] **Step 2–4:** RED → implement → GREEN.
+- [x] **Step 1: Failing tests:** contact on a revealed red surrounded by 8 revealed reds → all 9 destroyed, 9 collisions reported, ball bounced; hidden neighbours only revealed; off-board neighbours skipped at a corner and white neighbours revealed only, no throw (Review Focus 2); revealed golden neighbour breaks and `predictGoldenImpact` sees it; revealed silver neighbour pays a coin in game.
+- [x] **Step 2–4:** RED → implement → GREEN.
 - [ ] **Step 5:** Verify suite + controller browser check. **Step 6: Commit** `feat: explosive ball`.
 
 ### Task 11: Close out

@@ -123,7 +123,7 @@ export function useGame() {
   const armedRef = useRef(false)
   const boostRef = useRef<Boost>(createBoost())
   const ballKindRef = useRef<BallKind>('red')
-  const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
+  const { ceremonyRef, burstRef, flashRef, blastsRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
     takeSnapshot(initial, initialProgress.lifetimeScore, false, false, createBoost(), false, wallClock(), 'red'),
@@ -206,7 +206,7 @@ export function useGame() {
       last = now
       const s = stateRef.current
       if (treeOpenRef.current) {
-        drawFrame(ctx, s, cameraRef.current, null, now / 1000, { burst: burstRef.current, flash: flashRef.current })
+        drawFrame(ctx, s, cameraRef.current, null, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current })
         return
       }
       const startPhase = ceremonyRef.current.phase
@@ -235,7 +235,7 @@ export function useGame() {
         if (isLocked()) aimRef.current = null
         refreshHud()
       }
-      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current, flash: flashRef.current })
+      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current })
 
       sinceSnapshot += dt
       if (sinceSnapshot >= SNAPSHOT_INTERVAL_S) {
@@ -245,7 +245,7 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth, realNow])
+  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, blastsRef, synth, realNow])
 
   useEffect(() => {
     const onVisibility = () => {

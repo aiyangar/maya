@@ -126,6 +126,13 @@ function plan(e: GameEvent): Plan | null {
         duration: 0.45,
         tones: [{ freq: 110, endFreq: 55, type: 'sine', peak: 0.12, attack: 0.01, decay: 0.4 }],
       }
+    case 'blast':
+      return {
+        key: 'blast',
+        voiceClass: 'normal',
+        duration: 0.2,
+        tones: [{ freq: 180, endFreq: 90, type: 'sine', peak: 0.06, attack: 0.005, decay: 0.15 }],
+      }
     case 'edge':
     case 'levelComplete':
       return null

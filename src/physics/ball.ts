@@ -1,4 +1,4 @@
-import { applyHit, idx } from '../core/board'
+import { applyHit, idx, inBounds } from '../core/board'
 import { CONFIG } from '../core/config'
 import { Cell } from '../core/types'
 import type { Board, HitResult } from '../core/types'
@@ -17,36 +17,60 @@ export type Ball = {
   strength: number
 }
 
-export type Collision = { ballId: number; cx: number; cy: number; result: HitResult }
+export type CellHit = { cx: number; cy: number; result: HitResult }
 
-export type Contact = { result: HitResult; pass: boolean }
+export type Collision = CellHit & { ballId: number }
+
+export type Contact = { hits: CellHit[]; pass: boolean }
 
 export type BallBehavior = {
+  blasts: boolean
   onContact(ball: Ball, board: Board, x: number, y: number): Contact
 }
 
+function hitCell(board: Board, x: number, y: number, damage: number): CellHit {
+  return { cx: x, cy: y, result: applyHit(board, x, y, damage) }
+}
+
 const bounceWithDamage: BallBehavior = {
-  onContact: (ball, board, x, y) => ({ result: applyHit(board, x, y, ball.damage), pass: false }),
+  blasts: false,
+  onContact: (ball, board, x, y) => ({ hits: [hitCell(board, x, y, ball.damage)], pass: false }),
 }
 
 const piercing: BallBehavior = {
+  blasts: false,
   onContact(ball, board, x, y) {
     const i = idx(board, x, y)
     const kind = board.kind[i]
     if (board.revealed[i] === 0 || kind === Cell.White) {
-      return { result: applyHit(board, x, y, 1), pass: false }
+      return { hits: [hitCell(board, x, y, 1)], pass: false }
     }
     const cost = kind === Cell.Silver || kind === Cell.Golden ? 1 : Math.min(ball.strength, kind)
-    const result = applyHit(board, x, y, cost)
+    const hit = hitCell(board, x, y, cost)
     ball.strength -= cost
-    return { result, pass: board.kind[i] === Cell.Empty && ball.strength > 0 }
+    return { hits: [hit], pass: board.kind[i] === Cell.Empty && ball.strength > 0 }
+  },
+}
+
+const explosive: BallBehavior = {
+  blasts: true,
+  onContact(ball, board, x, y) {
+    const hits = [hitCell(board, x, y, ball.damage)]
+    for (let ny = y - 1; ny <= y + 1; ny++) {
+      for (let nx = x - 1; nx <= x + 1; nx++) {
+        if ((nx === x && ny === y) || !inBounds(board, nx, ny)) continue
+        if (board.kind[idx(board, nx, ny)] === Cell.Empty) continue
+        hits.push(hitCell(board, nx, ny, ball.damage))
+      }
+    }
+    return { hits, pass: false }
   },
 }
 
 export const BEHAVIORS: Record<BallKind, BallBehavior> = {
   red: bounceWithDamage,
   piercing,
-  explosive: bounceWithDamage,
+  explosive,
 }
 
 export function makeBall(

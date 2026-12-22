@@ -9,7 +9,8 @@ type Aim = { x: number; y: number; angle: number }
 type Rgb = readonly [number, number, number]
 export type Burst = { x: number; y: number; age: number }
 export type Flash = { x: number; y: number; age: number }
-type Fx = { burst: Burst | null; flash?: Flash | null }
+export type BlastRing = { x: number; y: number; age: number }
+type Fx = { burst: Burst | null; flash?: Flash | null; blasts?: readonly BlastRing[] }
 
 const FOG: Rgb = [0, 0, 0]
 const OPEN_SPACE: Rgb = [0x1b, 0x26, 0x22]
@@ -30,6 +31,9 @@ const BALL_RADIUS = 0.35
 const GRID_MIN_ZOOM = 12
 export const BURST_DURATION_S = CONFIG.CEREMONY_BURST_S
 const BURST_SPARKS = 12
+export const BLAST_DURATION_S = 0.35
+const BLAST_START_RADIUS = 0.5
+const BLAST_END_RADIUS = 1.8
 
 let offscreen: HTMLCanvasElement | null = null
 let offscreenCtx: CanvasRenderingContext2D | null = null
@@ -127,7 +131,8 @@ export function drawFrame(
   if (golden) drawHalo(ctx, golden, t)
 
   if (aim) drawAim(ctx, aim, cam.zoom)
-  drawBalls(ctx, s)
+  drawBalls(ctx, s, t)
+  for (const blast of fx?.blasts ?? []) drawBlast(ctx, blast)
   if (fx?.burst) drawBurst(ctx, fx.burst)
   if (fx?.flash) drawFlash(ctx, fx.flash)
 
@@ -174,13 +179,17 @@ function drawAim(ctx: CanvasRenderingContext2D, aim: Aim, zoom: number): void {
   ctx.setLineDash([])
 }
 
-function drawBalls(ctx: CanvasRenderingContext2D, s: GameState): void {
+function drawBalls(ctx: CanvasRenderingContext2D, s: GameState, t: number): void {
   const [r, g, b] = RAINBOW[Cell.Red]
   for (const ball of s.balls) {
     const bx = ball.x + ball.vx * s.accumulator
     const by = ball.y + ball.vy * s.accumulator
     if (ball.kind === 'piercing') {
       drawPiercingBall(ctx, ball, bx, by)
+      continue
+    }
+    if (ball.kind === 'explosive') {
+      drawExplosiveBall(ctx, ball.id, bx, by, t)
       continue
     }
     const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
@@ -204,6 +213,7 @@ function drawPiercingBall(ctx: CanvasRenderingContext2D, ball: GameState['balls'
     const streak = ctx.createLinearGradient(bx, by, tx, ty)
     streak.addColorStop(0, 'rgba(207, 227, 255, 0.55)')
     streak.addColorStop(1, 'rgba(207, 227, 255, 0)')
+    ctx.save()
     ctx.strokeStyle = streak
     ctx.lineWidth = BALL_RADIUS * 1.4
     ctx.lineCap = 'round'
@@ -211,6 +221,7 @@ function drawPiercingBall(ctx: CanvasRenderingContext2D, ball: GameState['balls'
     ctx.moveTo(bx, by)
     ctx.lineTo(tx, ty)
     ctx.stroke()
+    ctx.restore()
   }
   const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
   glow.addColorStop(0, '#cfe3ff')
@@ -219,6 +230,40 @@ function drawPiercingBall(ctx: CanvasRenderingContext2D, ball: GameState['balls'
   ctx.beginPath()
   ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2)
   ctx.fill()
+}
+
+const EXPLOSIVE_PULSE_HZ = 3
+const EXPLOSIVE_PULSE_AMOUNT = 0.1
+
+function drawExplosiveBall(ctx: CanvasRenderingContext2D, id: number, bx: number, by: number, t: number): void {
+  const radius = BALL_RADIUS * (1 + EXPLOSIVE_PULSE_AMOUNT * Math.sin(t * EXPLOSIVE_PULSE_HZ * Math.PI * 2 + id))
+  const glow = ctx.createRadialGradient(bx, by, 0, bx, by, radius)
+  glow.addColorStop(0, '#ffb347')
+  glow.addColorStop(1, 'rgba(255, 120, 40, 0.35)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(bx, by, radius, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawBlast(ctx: CanvasRenderingContext2D, blast: BlastRing): void {
+  if (blast.age >= BLAST_DURATION_S || blast.age < 0) return
+  const progress = blast.age / BLAST_DURATION_S
+  const alpha = 1 - progress
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.strokeStyle = `rgba(255, 140, 50, ${0.8 * alpha})`
+  ctx.lineWidth = 0.25 * alpha + 0.03
+  ctx.beginPath()
+  ctx.arc(
+    blast.x + 0.5,
+    blast.y + 0.5,
+    BLAST_START_RADIUS + (BLAST_END_RADIUS - BLAST_START_RADIUS) * progress,
+    0,
+    Math.PI * 2,
+  )
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawHalo(ctx: CanvasRenderingContext2D, golden: { x: number; y: number }, t: number): void {
