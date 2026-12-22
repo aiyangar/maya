@@ -151,7 +151,7 @@ describe('launchBall', () => {
     s.skills.strength.red = 2
     s.skills.speed.red = 1
     launchBall(s, 5, 5, 0)
-    expect(s.balls[0].damage).toBe(3)
+    expect(s.balls[0].damage).toBe(10)
     expect(Math.hypot(s.balls[0].vx, s.balls[0].vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
   })
 
@@ -187,6 +187,25 @@ describe('launchBall', () => {
     expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
     expect(s.tray).toBe(4)
   })
+
+  it('launches piercing and explosive balls following their own skill levels', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.skills.explosive = true
+    s.skills.strength.piercing = 1
+    s.skills.speed.piercing = 2
+    s.skills.strength.explosive = 3
+    s.skills.speed.explosive = 1
+    launchBall(s, 5, 5, 0, 'piercing')
+    launchBall(s, 5, 6, 0, 'explosive')
+    const [p, e] = s.balls
+    expect(p.damage).toBe(11)
+    expect(p.strength).toBe(11)
+    expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2.5)
+    expect(e.damage).toBe(13)
+    expect(Math.hypot(e.vx, e.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
+  })
+
   it('launches an explosive ball at base speed with explosive damage once unlocked', () => {
     const s = playing()
     s.skills.explosive = true
@@ -265,13 +284,39 @@ describe('tick', () => {
     expect(scores).toEqual([8, 8, 7, 6, 5, 4, 3, 2])
   })
 
-  it('a red ball with damage 3 drops three colours on a revealed violet', () => {
+  it('a red ball with 12 quarters drops three colours on a revealed violet', () => {
     const s = playing()
     aimAt(s, Cell.Violet)
-    s.balls[0].damage = 3
+    s.balls[0].damage = 12
     s.board.revealed[idx(s.board, 12, 10)] = 1
     runUntil(s, () => s.stats.score > 0)
     expect(s.stats.score).toBe(8 + 7 + 6)
+  })
+
+  it('7-quarter hits score exactly the colours they peel off a revealed violet', () => {
+    const s = playing()
+    aimAt(s, Cell.Violet)
+    s.balls[0].damage = 7
+    s.board.revealed[idx(s.board, 12, 10)] = 1
+    const scores: number[] = []
+    for (let i = 0; i < 2000 && s.board.kind[idx(s.board, 12, 10)] !== Cell.Empty; i++) {
+      const before = s.stats.score
+      tick(s, 0.05)
+      if (s.stats.score !== before) scores.push(s.stats.score - before)
+    }
+    expect(scores).toEqual([8, 7 + 6, 5 + 4, 3 + 2])
+  })
+
+  it('a partial hit emits hit but scores nothing until a colour is peeled', () => {
+    const s = playing()
+    aimAt(s, Cell.Red)
+    s.balls[0].damage = 3
+    s.board.revealed[idx(s.board, 12, 10)] = 1
+    const events = runUntil(s, () => s.board.hits[idx(s.board, 12, 10)] > 0)
+    expect(events.some((e) => e.type === 'hit' && e.colour === Cell.Red)).toBe(true)
+    expect(s.stats.score).toBe(0)
+    runUntil(s, () => s.board.kind[idx(s.board, 12, 10)] === Cell.Empty)
+    expect(s.stats.score).toBe(2)
   })
 
   it('placeMine scores n+1 per destroyed colour and nothing for silver', () => {
@@ -423,7 +468,45 @@ describe('skills', () => {
     s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1))
     s.coins = 5
     buySkill(s, 'strength:red')
-    expect(s.balls.map((b) => b.damage)).toEqual([2, 2])
+    expect(s.balls.map((b) => b.damage)).toEqual([7, 7])
+  })
+
+  it('buying Velocidad for piercing rescales only flying piercing balls', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.balls.push(
+      makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED),
+      makeBall(2, 5, 6, 0.6, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'),
+      makeBall(3, 5, 7, 0.6, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'),
+    )
+    s.coins = 8
+    expect(buySkill(s, 'speed:piercing')).toBe(true)
+    const [red, pierce, blast] = s.balls
+    expect(Math.hypot(red.vx, red.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(Math.hypot(pierce.vx, pierce.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
+    expect(Math.atan2(pierce.vy, pierce.vx)).toBeCloseTo(0.6)
+    expect(Math.hypot(blast.vx, blast.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+  })
+
+  it('buying Fuerza for piercing or explosive updates only flying balls of that kind', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.skills.explosive = true
+    s.balls.push(
+      makeBall(1, 5, 5, 0, CONFIG.BALL_SPEED),
+      makeBall(2, 5, 6, 0, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'),
+      makeBall(3, 5, 7, 0, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'),
+    )
+    s.balls[1].strength = 3
+    s.coins = 16
+    expect(buySkill(s, 'strength:piercing')).toBe(true)
+    expect(s.balls.map((b) => [b.damage, b.strength])).toEqual([
+      [4, 4],
+      [11, 11],
+      [4, 4],
+    ])
+    expect(buySkill(s, 'strength:explosive')).toBe(true)
+    expect(s.balls.map((b) => b.damage)).toEqual([4, 11, 7])
   })
 
   it('buying Velocidad rescales flying red balls keeping their direction', () => {

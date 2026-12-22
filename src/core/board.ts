@@ -1,3 +1,4 @@
+import { CONFIG } from './config'
 import { Cell } from './types'
 import type { Board, HitResult } from './types'
 
@@ -23,7 +24,7 @@ export function isOpen(board: Board, x: number, y: number): boolean {
   return board.kind[idx(board, x, y)] === Cell.Empty
 }
 
-export function applyHit(board: Board, x: number, y: number, damage: number): HitResult {
+export function applyHit(board: Board, x: number, y: number, quarters: number): HitResult {
   const i = idx(board, x, y)
   const colourBefore = board.kind[i]
   if (colourBefore === Cell.Empty) throw new Error(`applyHit on empty cell (${x}, ${y})`)
@@ -53,13 +54,21 @@ export function applyHit(board: Board, x: number, y: number, damage: number): Hi
 
   if (firstReveal) return { outcome: 'hit', colourBefore, colourAfter: colourBefore, firstReveal }
 
-  const colourAfter = colourBefore - damage
+  const total = board.hits[i] + quarters
+  const colourAfter = colourBefore - Math.floor(total / CONFIG.QUARTERS_PER_STAGE)
   if (colourAfter < Cell.Red) {
     board.kind[i] = Cell.Empty
+    board.hits[i] = 0
     return { outcome: 'break', colourBefore, colourAfter: Cell.Empty, firstReveal }
   }
+  board.hits[i] = total % CONFIG.QUARTERS_PER_STAGE
+  if (colourAfter === colourBefore) return { outcome: 'hit', colourBefore, colourAfter, firstReveal }
   board.kind[i] = colourAfter
   return { outcome: 'drop', colourBefore, colourAfter, firstReveal }
+}
+
+export function quartersToBreak(board: Board, i: number): number {
+  return board.kind[i] * CONFIG.QUARTERS_PER_STAGE - board.hits[i]
 }
 
 export function destroyCell(board: Board, x: number, y: number): void {

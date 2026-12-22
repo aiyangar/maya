@@ -45,9 +45,9 @@
 ### Task 2: Quarter-unit damage and per-kind upgrades
 
 **Files:** Modify `src/core/board.ts` (applyHit takes quarters; `hits` stores partial quarters for colour cells), `src/core/config.ts`, `src/physics/ball.ts`, `src/physics/step.ts` if needed, `src/core/game.ts` (launch per kind: speed and damage/strength from levels; buySkill rescales flying balls of that kind; damage updates), tests (board, step, game, predict).
-- [ ] **Step 1: Failing tests:** damage 4 quarters ≡ today's single-colour drop (all existing expectations, adapted to quarters, stay); 7-quarter hits on a revealed violet: drops 1 then 2 colours (7, 14 → floor/4 accounting with leftover); reveal hit deals no damage regardless of quarters; scoring = Σ colours peeled (pointsForDrop) unchanged; piercing strength 11 quarters through revealed reds (4 each): passes two, third red takes 3 quarters (partial), bounces and recharges to 11; invariant: random piercing/explosive/red launches with fractional levels never end inside a solid cell (Review Focus 2); buying speed:piercing rescales only piercing balls (Review Focus 4); explosive per-cell damage uses its strength level.
-- [ ] **Step 2–4:** RED → implement → GREEN. Prediction keeps working (balls carry their own quarters).
-- [ ] **Step 5: Commit** `feat: quarter-unit damage and per-ball speed/strength upgrades`.
+- [x] **Step 1: Failing tests:** damage 4 quarters ≡ today's single-colour drop (all existing expectations, adapted to quarters, stay); 7-quarter hits on a revealed violet: drops 1 then 2 colours (7, 14 → floor/4 accounting with leftover); reveal hit deals no damage regardless of quarters; scoring = Σ colours peeled (pointsForDrop) unchanged; piercing strength 11 quarters through revealed reds (4 each): passes two, third red takes 3 quarters (partial), bounces and recharges to 11; invariant: random piercing/explosive/red launches with fractional levels never end inside a solid cell (Review Focus 2); buying speed:piercing rescales only piercing balls (Review Focus 4); explosive per-cell damage uses its strength level.
+- [x] **Step 2–4:** RED → implement → GREEN. Prediction keeps working (balls carry their own quarters).
+- [x] **Step 5: Commit** `feat: quarter-unit damage and per-ball speed/strength upgrades`.
 
 ### Task 3: Node-graph tree screen
 

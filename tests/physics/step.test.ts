@@ -251,8 +251,8 @@ describe('stepBalls with a piercing ball', () => {
   it('starts with strength and damage equal to the piercing strength', () => {
     const ball = piercing(1, 50, 50, 0)
     expect(ball.kind).toBe('piercing')
-    expect(ball.strength).toBe(2)
-    expect(ball.damage).toBe(2)
+    expect(ball.strength).toBe(8)
+    expect(ball.damage).toBe(8)
   })
 
   it('breaks a revealed red, passes through, breaks the next and bounces with full strength', () => {
@@ -267,7 +267,7 @@ describe('stepBalls with a piercing ball', () => {
     expect(board.kind[idx(board, 57, 50)]).toBe(Cell.Red)
     expect(ball.vx).toBeLessThan(0)
     expect(Math.floor(ball.x)).toBe(55)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('passes through several cells within a single step at high speed', () => {
@@ -290,7 +290,7 @@ describe('stepBalls with a piercing ball', () => {
     expect(collisions[0].result.outcome).toBe('hit')
     expect(board.kind[idx(board, 55, 50)]).toBe(Cell.Red)
     expect(ball.vx).toBeLessThan(0)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('drops two colours of a revealed violet and bounces', () => {
@@ -302,7 +302,7 @@ describe('stepBalls with a piercing ball', () => {
     expect(collisions[0].result).toMatchObject({ outcome: 'drop', colourBefore: Cell.Violet, colourAfter: Cell.Blue })
     expect(board.kind[idx(board, 55, 50)]).toBe(Cell.Blue)
     expect(ball.vx).toBeLessThan(0)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('spends the remaining strength on the next cell after passing through', () => {
@@ -314,7 +314,7 @@ describe('stepBalls with a piercing ball', () => {
     expect(collisions.map((c) => c.result.outcome)).toEqual(['break', 'drop'])
     expect(board.kind[idx(board, 56, 50)]).toBe(Cell.Red)
     expect(ball.vx).toBeLessThan(0)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('breaks a revealed silver as one colour and keeps going', () => {
@@ -336,17 +336,17 @@ describe('stepBalls with a piercing ball', () => {
     expect(collisions.map((c) => c.result.outcome)).toEqual(['white'])
     expect(board.kind[idx(board, 55, 50)]).toBe(Cell.White)
     expect(ball.vx).toBeLessThan(0)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('restores full strength on an edge bounce', () => {
     const board = createBoard(CONFIG.BOARD_SIZE)
     const ball = piercing(1, CONFIG.BOARD_SIZE - 2, 50, 0)
-    ball.strength = 1
+    ball.strength = 4
     const out = runUntilBounce(ball, board)
     expect(out).toHaveLength(0)
     expect(ball.vx).toBeLessThan(0)
-    expect(ball.strength).toBe(2)
+    expect(ball.strength).toBe(8)
   })
 
   it('never leaves a piercing ball inside a non-empty cell on a partly revealed level', () => {
@@ -368,6 +368,77 @@ describe('stepBalls with a piercing ball', () => {
         for (const ball of balls) expectInsideEmptyCell(board, ball)
       }
       expect(passThroughs).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('quarter damage in flight', () => {
+  it('piercing strength 11 passes two revealed reds, deals 3 quarters to the third, bounces and recharges', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    for (const x of [55, 56, 57]) reveal(board, x, 50, Cell.Red)
+    const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED, 11, 'piercing')
+    const collisions = runUntilBounce(ball, board)
+    expect(collisions.map((c) => [c.cx, c.result.outcome])).toEqual([
+      [55, 'break'],
+      [56, 'break'],
+      [57, 'hit'],
+    ])
+    expect(board.kind[idx(board, 57, 50)]).toBe(Cell.Red)
+    expect(board.hits[idx(board, 57, 50)]).toBe(3)
+    expect(Math.floor(ball.x)).toBe(56)
+    expect(ball.vx).toBeLessThan(0)
+    expect(ball.strength).toBe(11)
+  })
+
+  it('piercing spends only the quarters a partly damaged cell still needs', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    reveal(board, 55, 50, Cell.Orange)
+    board.hits[idx(board, 55, 50)] = 3
+    reveal(board, 56, 50, Cell.Yellow)
+    const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED, 11, 'piercing')
+    const collisions = runUntilBounce(ball, board)
+    expect(collisions.map((c) => [c.cx, c.result.outcome])).toEqual([
+      [55, 'break'],
+      [56, 'drop'],
+    ])
+    expect(board.kind[idx(board, 56, 50)]).toBe(Cell.Orange)
+    expect(board.hits[idx(board, 56, 50)]).toBe(2)
+    expect(ball.strength).toBe(11)
+  })
+
+  it('explosive applies its own quarters to every affected cell', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    for (let y = 49; y <= 51; y++) for (let x = 54; x <= 56; x++) reveal(board, x, y, Cell.Orange)
+    const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED, 7, 'explosive')
+    const contact = BEHAVIORS.explosive.onContact(ball, board, 55, 50)
+    expect(contact.hits).toHaveLength(9)
+    for (const h of contact.hits) expect(h.result).toMatchObject({ outcome: 'drop', colourAfter: Cell.Red })
+    for (let y = 49; y <= 51; y++) for (let x = 54; x <= 56; x++) expect(board.hits[idx(board, x, y)]).toBe(3)
+  })
+
+  it('never leaves any kind of ball inside a non-empty cell with fractional levels', () => {
+    const kinds = ['red', 'piercing', 'explosive'] as const
+    for (const seed of [7, 41, 88]) {
+      const rng = createRng(seed)
+      const board = generateLevel(1 + (seed % CONFIG.MAX_LEVEL), rng)
+      for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) setCell(board, x, y, Cell.Empty)
+      for (let i = 0; i < board.kind.length; i++) if (nextFloat(rng) < 0.5) board.revealed[i] = 1
+      const balls: Ball[] = []
+      for (let id = 0; id < 12; id++) {
+        const kind = kinds[id % 3]
+        const level = 1 + nextInt(rng, 4)
+        const speed = CONFIG.BALL_SPEED * (1 + 0.75 * (1 + nextInt(rng, 4)))
+        const damage = kind === 'piercing' ? 8 + 3 * level : 4 + 3 * level
+        const angle = id % 2 === 0 ? (nextInt(rng, 8) * Math.PI) / 4 : nextFloat(rng) * 2 * Math.PI
+        balls.push(makeBall(id, nextInt(rng, 50), nextInt(rng, 50), angle, speed, damage, kind))
+      }
+      let partials = 0
+      for (let i = 0; i < 2000; i++) {
+        const { collisions } = stepBalls(balls, board, rng, DT)
+        partials += collisions.filter((c) => c.result.outcome === 'hit' && !c.result.firstReveal).length
+        for (const ball of balls) expectInsideEmptyCell(board, ball)
+      }
+      expect(partials).toBeGreaterThan(0)
     }
   })
 })

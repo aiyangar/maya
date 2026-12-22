@@ -95,16 +95,18 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
   return events
 }
 
-const redSpeed = (sk: SkillState) => CONFIG.BALL_SPEED * levelMultiplier(sk.speed.red)
-const redDamage = (sk: SkillState) => 1 + sk.strength.red
+const ballSpeed = (sk: SkillState, kind: BallKind) => CONFIG.BALL_SPEED * levelMultiplier(sk.speed[kind])
+
+function ballDamage(sk: SkillState, kind: BallKind): number {
+  const level = sk.strength[kind]
+  if (kind === 'piercing') return CONFIG.PIERCING_STRENGTH + CONFIG.PIERCING_STRENGTH_PER_LEVEL * level
+  const base = kind === 'red' ? CONFIG.BALL_DAMAGE : CONFIG.EXPLOSIVE_DAMAGE
+  return base * levelMultiplier(level)
+}
 
 function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
-  if (kind === 'red') {
-    return makeBall(s.nextBallId, x, y, angleRad, redSpeed(s.skills), redDamage(s.skills))
-  }
-  if (!s.skills[kind]) return null
-  const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.EXPLOSIVE_DAMAGE
-  return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED, damage, kind)
+  if (kind !== 'red' && !s.skills[kind]) return null
+  return makeBall(s.nextBallId, x, y, angleRad, ballSpeed(s.skills, kind), ballDamage(s.skills, kind), kind)
 }
 
 export function launchBall(s: GameState, x: number, y: number, angleRad: number, kind: BallKind = 'red'): boolean {
@@ -142,8 +144,8 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       continue
     }
     if (outcome === 'hit' || outcome === 'drop') {
-      if (outcome === 'hit') recordHit(s.stats, colourBefore)
-      else recordDrop(s.stats, colourBefore, colourAfter)
+      if (outcome === 'drop') recordDrop(s.stats, colourBefore, colourAfter)
+      else if (result.firstReveal) recordHit(s.stats, colourBefore)
       events.push({ type: outcome, x, y, colour: colourBefore })
       continue
     }
@@ -191,16 +193,20 @@ export function buySkill(s: GameState, id: NodeId): boolean {
   if (!canBuy(s.skills, id, s.coins)) return false
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
-  if (id === 'strength:red') {
-    for (const b of s.balls) if (b.kind === 'red') b.damage = redDamage(s.skills)
-  } else if (id === 'speed:red') {
-    const target = redSpeed(s.skills)
-    for (const b of s.balls) {
-      const mag = Math.hypot(b.vx, b.vy)
-      if (b.kind !== 'red' || mag === 0) continue
-      b.vx *= target / mag
-      b.vy *= target / mag
+  const [track, kind] = id.split(':') as [string, BallKind | undefined]
+  if (kind === undefined) return true
+  for (const b of s.balls) {
+    if (b.kind !== kind) continue
+    if (track === 'strength') {
+      b.damage = ballDamage(s.skills, kind)
+      b.strength = b.damage
+      continue
     }
+    const target = ballSpeed(s.skills, kind)
+    const mag = Math.hypot(b.vx, b.vy)
+    if (mag === 0) continue
+    b.vx *= target / mag
+    b.vy *= target / mag
   }
   return true
 }

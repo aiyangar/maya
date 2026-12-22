@@ -45,7 +45,7 @@ describe('hit rules', () => {
     const outcomes: string[] = []
     const colours: number[] = []
     while (board.kind[idx(board, 5, 5)] !== Cell.Empty) {
-      const r = applyHit(board, 5, 5, 1)
+      const r = applyHit(board, 5, 5, 4)
       outcomes.push(r.outcome)
       colours.push(r.colourBefore)
     }
@@ -55,42 +55,42 @@ describe('hit rules', () => {
 
   it('a red cell breaks on the second hit, the first one revealing it', () => {
     const board = boardWith(Cell.Red)
-    const first = applyHit(board, 5, 5, 1)
+    const first = applyHit(board, 5, 5, 4)
     expect(first.outcome).toBe('hit')
     expect(first.firstReveal).toBe(true)
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Red)
-    expect(applyHit(board, 5, 5, 1).outcome).toBe('break')
+    expect(applyHit(board, 5, 5, 4).outcome).toBe('break')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
   it('a green cell: reveal, then yellow, orange, red, break — 5 hits', () => {
     const board = boardWith(Cell.Green)
     const i = idx(board, 5, 5)
-    expect(applyHit(board, 5, 5, 1).outcome).toBe('hit')
+    expect(applyHit(board, 5, 5, 4).outcome).toBe('hit')
     expect(board.kind[i]).toBe(Cell.Green)
     const after: number[] = []
     for (let k = 0; k < 3; k++) {
-      expect(applyHit(board, 5, 5, 1).outcome).toBe('drop')
+      expect(applyHit(board, 5, 5, 4).outcome).toBe('drop')
       after.push(board.kind[i])
     }
     expect(after).toEqual([Cell.Yellow, Cell.Orange, Cell.Red])
-    expect(applyHit(board, 5, 5, 1).outcome).toBe('break')
+    expect(applyHit(board, 5, 5, 4).outcome).toBe('break')
     expect(board.kind[i]).toBe(Cell.Empty)
   })
 
   it('first hit reveals the cell, later hits do not', () => {
     const board = boardWith(Cell.Blue)
     expect(board.revealed[idx(board, 5, 5)]).toBe(0)
-    const first = applyHit(board, 5, 5, 1)
+    const first = applyHit(board, 5, 5, 4)
     expect(first.firstReveal).toBe(true)
     expect(board.revealed[idx(board, 5, 5)]).toBe(1)
-    expect(applyHit(board, 5, 5, 1).firstReveal).toBe(false)
+    expect(applyHit(board, 5, 5, 4).firstReveal).toBe(false)
   })
 
   it('white never changes and is revealed', () => {
     const board = boardWith(Cell.White)
     for (let i = 0; i < 1000; i++) {
-      const r = applyHit(board, 5, 5, 1)
+      const r = applyHit(board, 5, 5, 4)
       expect(r.outcome).toBe('white')
       expect(r.colourBefore).toBe(Cell.White)
     }
@@ -100,12 +100,12 @@ describe('hit rules', () => {
 
   it('hidden silver is revealed by the first hit and destroyed by the second', () => {
     const board = boardWith(Cell.Silver)
-    const first = applyHit(board, 5, 5, 1)
+    const first = applyHit(board, 5, 5, 4)
     expect(first.outcome).toBe('silverRevealed')
     expect(first.firstReveal).toBe(true)
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Silver)
     expect(board.revealed[idx(board, 5, 5)]).toBe(1)
-    const second = applyHit(board, 5, 5, 1)
+    const second = applyHit(board, 5, 5, 4)
     expect(second.outcome).toBe('silver')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
@@ -113,7 +113,7 @@ describe('hit rules', () => {
   it('already revealed silver is destroyed in one hit', () => {
     const board = boardWith(Cell.Silver)
     board.revealed[idx(board, 5, 5)] = 1
-    const r = applyHit(board, 5, 5, 1)
+    const r = applyHit(board, 5, 5, 4)
     expect(r.outcome).toBe('silver')
     expect(r.colourBefore).toBe(Cell.Silver)
     expect(r.firstReveal).toBe(false)
@@ -123,12 +123,12 @@ describe('hit rules', () => {
 
   it('golden takes a reveal hit, then breaks on the second', () => {
     const board = boardWith(Cell.Golden)
-    const first = applyHit(board, 5, 5, 1)
+    const first = applyHit(board, 5, 5, 4)
     expect(first.outcome).toBe('goldenRevealed')
     expect(first.firstReveal).toBe(true)
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Golden)
     expect(board.revealed[idx(board, 5, 5)]).toBe(1)
-    const second = applyHit(board, 5, 5, 1)
+    const second = applyHit(board, 5, 5, 4)
     expect(second.outcome).toBe('golden')
     expect(second.colourBefore).toBe(Cell.Golden)
     expect(second.firstReveal).toBe(false)
@@ -137,29 +137,29 @@ describe('hit rules', () => {
 
   it('the reveal hit only reveals, whatever the damage', () => {
     const board = boardWith(Cell.Orange)
-    const r = applyHit(board, 5, 5, 3)
+    const r = applyHit(board, 5, 5, 12)
     expect(r.outcome).toBe('hit')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Orange)
   })
 
-  it('damage 2 on a revealed violet drops two colours', () => {
+  it('8 quarters on a revealed violet drops two colours', () => {
     const board = boardWith(Cell.Violet)
     board.revealed[idx(board, 5, 5)] = 1
-    expect(applyHit(board, 5, 5, 2).outcome).toBe('drop')
+    expect(applyHit(board, 5, 5, 8).outcome).toBe('drop')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Blue)
   })
 
-  it('damage at least the colour breaks a revealed cell', () => {
+  it('quarters covering every stage break a revealed cell', () => {
     const board = boardWith(Cell.Yellow)
     board.revealed[idx(board, 5, 5)] = 1
-    expect(applyHit(board, 5, 5, 3).outcome).toBe('break')
+    expect(applyHit(board, 5, 5, 12).outcome).toBe('break')
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
   it('reports the colour after a multi-colour drop', () => {
     const board = boardWith(Cell.Violet)
     board.revealed[idx(board, 5, 5)] = 1
-    const r = applyHit(board, 5, 5, 3)
+    const r = applyHit(board, 5, 5, 12)
     expect(r.outcome).toBe('drop')
     expect(r.colourAfter).toBe(Cell.Green)
   })
@@ -167,14 +167,63 @@ describe('hit rules', () => {
   it('reports colourAfter Empty on break and unchanged on reveal', () => {
     const broken = boardWith(Cell.Yellow)
     broken.revealed[idx(broken, 5, 5)] = 1
-    expect(applyHit(broken, 5, 5, 3).colourAfter).toBe(Cell.Empty)
+    expect(applyHit(broken, 5, 5, 12).colourAfter).toBe(Cell.Empty)
     const revealed = boardWith(Cell.Orange)
-    expect(applyHit(revealed, 5, 5, 3).colourAfter).toBe(Cell.Orange)
+    expect(applyHit(revealed, 5, 5, 12).colourAfter).toBe(Cell.Orange)
   })
 
   it('throws when hitting an empty cell', () => {
     const board = createBoard(10)
     expect(() => applyHit(board, 1, 1, 1)).toThrow()
+  })
+})
+
+describe('quarter damage', () => {
+  it('7-quarter hits on a revealed violet drop 1, 2, 2 colours then break, carrying leftover quarters', () => {
+    const board = boardWith(Cell.Violet)
+    const i = idx(board, 5, 5)
+    board.revealed[i] = 1
+    const steps: [string, number, number][] = []
+    while (board.kind[i] !== Cell.Empty) {
+      const r = applyHit(board, 5, 5, 7)
+      steps.push([r.outcome, r.colourAfter, board.hits[i]])
+    }
+    expect(steps).toEqual([
+      ['drop', Cell.Indigo, 3],
+      ['drop', Cell.Green, 2],
+      ['drop', Cell.Orange, 1],
+      ['break', Cell.Empty, 0],
+    ])
+  })
+
+  it('a partial hit peels no colour and stores its quarters', () => {
+    const board = boardWith(Cell.Red)
+    const i = idx(board, 5, 5)
+    board.revealed[i] = 1
+    const r = applyHit(board, 5, 5, 3)
+    expect(r).toEqual({ outcome: 'hit', colourBefore: Cell.Red, colourAfter: Cell.Red, firstReveal: false })
+    expect(board.kind[i]).toBe(Cell.Red)
+    expect(board.hits[i]).toBe(3)
+    expect(applyHit(board, 5, 5, 1).outcome).toBe('break')
+    expect(board.hits[i]).toBe(0)
+  })
+
+  it('the reveal hit deals no damage whatever the quarters', () => {
+    for (const q of [1, 3, 4, 7, 16]) {
+      const board = boardWith(Cell.Yellow)
+      const r = applyHit(board, 5, 5, q)
+      expect(r).toEqual({ outcome: 'hit', colourBefore: Cell.Yellow, colourAfter: Cell.Yellow, firstReveal: true })
+      expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Yellow)
+      expect(board.hits[idx(board, 5, 5)]).toBe(0)
+    }
+  })
+
+  it('a revealed silver or golden breaks on a single quarter', () => {
+    for (const kind of [Cell.Silver, Cell.Golden]) {
+      const board = boardWith(kind)
+      board.revealed[idx(board, 5, 5)] = 1
+      expect(applyHit(board, 5, 5, 1).colourAfter).toBe(Cell.Empty)
+    }
   })
 })
 
