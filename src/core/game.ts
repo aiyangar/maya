@@ -1,18 +1,19 @@
 import { stepBalls } from '../physics/step'
 import { makeBall } from '../physics/ball'
-import type { Ball, BallKind } from '../physics/ball'
+import type { Ball, BallKind, Sight } from '../physics/ball'
 import { idx, inBounds, isOpen, revealSilverNear } from './board'
 import { CONFIG } from './config'
 import type { GameEvent } from './events'
-import { revealCompletedGlyph } from './glyph'
+import { revealCompletedGlyph, revealCompletedGlyphs } from './glyph'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
-import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost, trackOf } from './skills'
+import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost, seerSight, trackOf } from './skills'
 import type { NodeId, SkillState } from './skills'
 import type { Rng } from './rng'
+import { Cell } from './types'
 import type { Board } from './types'
 
 export type Phase = 'placingMine' | 'playing'
@@ -98,6 +99,7 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
 const ballSpeed = (sk: SkillState, kind: BallKind) => CONFIG.BALL_SPEED * levelMultiplier(sk.speed[kind])
 
 function ballDamage(sk: SkillState, kind: BallKind): number {
+  if (kind === 'seer') return CONFIG.SEER_DAMAGE
   const level = sk.strength[kind]
   if (kind === 'piercing') return CONFIG.PIERCING_STRENGTH + CONFIG.PIERCING_STRENGTH_PER_LEVEL * level
   const base = kind === 'explosive' ? CONFIG.EXPLOSIVE_DAMAGE : CONFIG.BALL_DAMAGE
@@ -106,7 +108,8 @@ function ballDamage(sk: SkillState, kind: BallKind): number {
 
 function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
   if (kind !== 'red' && !s.skills[kind]) return null
-  return makeBall(s.nextBallId, x, y, angleRad, ballSpeed(s.skills, kind), ballDamage(s.skills, kind), kind)
+  const sight = kind === 'seer' ? seerSight(s.skills.sight.seer) : 0
+  return makeBall(s.nextBallId, x, y, angleRad, ballSpeed(s.skills, kind), ballDamage(s.skills, kind), kind, sight)
 }
 
 export function launchBall(s: GameState, x: number, y: number, angleRad: number, kind: BallKind = 'red'): boolean {
@@ -120,13 +123,27 @@ export function launchBall(s: GameState, x: number, y: number, angleRad: number,
   return true
 }
 
+// The contact cell is broken after its reveal, so its kind at reveal time is the hit's colourBefore.
+function pushSight(s: GameState, x: number, y: number, sight: Sight, colourBefore: number, events: GameEvent[]): void {
+  if (sight.revealed.length > 0) events.push({ type: 'sight', x, y, radius: sight.radius })
+  const contact = idx(s.board, x, y)
+  for (const i of sight.revealed) {
+    const kind = i === contact ? colourBefore : s.board.kind[i]
+    const at = { x: i % s.board.size, y: Math.floor(i / s.board.size) }
+    if (kind === Cell.Silver) events.push({ type: 'silverRevealed', ...at })
+    else if (kind === Cell.Golden) events.push({ type: 'goldenRevealed', ...at })
+  }
+  for (const cells of revealCompletedGlyphs(s.board, sight.revealed)) events.push({ type: 'glyphRevealed', cells })
+}
+
 function physicsStep(s: GameState, events: GameEvent[]): void {
   const { collisions, edgeBounces, blasts } = stepBalls(s.balls, s.board, s.rng, CONFIG.PHYSICS_DT)
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
   for (const { x, y } of blasts) events.push({ type: 'blast', x, y })
 
-  for (const { cx: x, cy: y, result, quiet } of collisions) {
+  for (const { cx: x, cy: y, result, quiet, sight } of collisions) {
     const { outcome, colourBefore, colourAfter } = result
+    if (sight) pushSight(s, x, y, sight, colourBefore, events)
     if (outcome === 'white') {
       if (!quiet || result.firstReveal) events.push({ type: 'white', x, y })
       if (result.firstReveal) {
@@ -201,6 +218,10 @@ export function buySkill(s: GameState, id: NodeId): boolean {
     if (track === 'strength') {
       b.damage = ballDamage(s.skills, kind)
       b.strength = b.damage
+      continue
+    }
+    if (track === 'sight') {
+      b.sight = seerSight(s.skills.sight.seer)
       continue
     }
     const target = ballSpeed(s.skills, kind)

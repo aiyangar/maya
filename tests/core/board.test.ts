@@ -6,6 +6,7 @@ import {
   idx,
   inBounds,
   isOpen,
+  revealRadius,
   revealSilverNear,
 } from '../../src/core/board'
 import { Cell } from '../../src/core/types'
@@ -246,5 +247,41 @@ describe('revealSilverNear', () => {
     const board = createBoard(20)
     board.kind[idx(board, 0, 0)] = Cell.Silver
     expect(revealSilverNear(board, 2, 2, 10)).toEqual([0])
+  })
+})
+
+describe('revealRadius', () => {
+  it('reveals every hidden non-empty cell up to exactly the radius and nothing beyond', () => {
+    const board = createBoard(40)
+    const kinds = [Cell.Red, Cell.White, Cell.Silver, Cell.Golden, Cell.Violet]
+    const onEdge = idx(board, 23, 24)
+    const beyond = idx(board, 25, 21)
+    const inside = [idx(board, 20, 20), idx(board, 21, 21), onEdge, idx(board, 15, 20), idx(board, 20, 25)]
+    inside.forEach((i, k) => (board.kind[i] = kinds[k]))
+    board.kind[beyond] = Cell.Blue
+    const revealed = revealRadius(board, 20, 20, 5)
+    expect([...revealed].sort((a, b) => a - b)).toEqual([...inside].sort((a, b) => a - b))
+    for (const i of inside) expect(board.revealed[i]).toBe(1)
+    expect(board.revealed[beyond]).toBe(0)
+    expect(board.revealed[idx(board, 22, 22)]).toBe(0)
+    expect(board.kind[onEdge]).toBe(Cell.Silver)
+  })
+
+  it('honours fractional radii and returns only newly revealed cells', () => {
+    const board = createBoard(40)
+    const near = idx(board, 26, 21)
+    const far = idx(board, 26, 22)
+    board.kind[near] = Cell.Red
+    board.kind[far] = Cell.Red
+    expect(revealRadius(board, 20, 20, 6.25)).toEqual([near])
+    expect(board.revealed[far]).toBe(0)
+    expect(revealRadius(board, 20, 20, 6.25)).toEqual([])
+  })
+
+  it('handles radii that cross board edges', () => {
+    const board = createBoard(20)
+    board.kind[idx(board, 0, 0)] = Cell.Orange
+    board.kind[idx(board, 19, 19)] = Cell.Orange
+    expect(revealRadius(board, 1, 1, 10)).toEqual([0])
   })
 })

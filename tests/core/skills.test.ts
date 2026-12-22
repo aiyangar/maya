@@ -11,6 +11,7 @@ import {
   nextCost,
   nodeLevel,
   sameSkills,
+  seerSight,
 } from '../../src/core/skills'
 import type { NodeId, SkillState } from '../../src/core/skills'
 
@@ -49,6 +50,9 @@ describe('skill catalogue', () => {
         'strength:piercing',
         'strength:explosive',
         'strength:rook',
+        'seer',
+        'speed:seer',
+        'sight:seer',
       ].sort(),
     )
     for (const n of SKILL_NODES) {
@@ -96,13 +100,15 @@ describe('defaultSkills / nodeLevel / maxLevel', () => {
       piercing: false,
       explosive: false,
       rook: false,
-      speed: { red: 0, piercing: 0, explosive: 0, rook: 0 },
+      seer: false,
+      speed: { red: 0, piercing: 0, explosive: 0, rook: 0, seer: 0 },
       strength: { red: 0, piercing: 0, explosive: 0, rook: 0 },
+      sight: { seer: 0 },
     })
   })
 
   it('reports booleans as 0/1 and tracks as their level', () => {
-    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1, rook: 0 } })
+    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1, rook: 0, seer: 0 } })
     expect(nodeLevel(s, 'collect')).toBe(1)
     expect(nodeLevel(s, 'timeBoost')).toBe(0)
     expect(nodeLevel(s, 'speed:red')).toBe(3)
@@ -175,7 +181,7 @@ describe('canBuy', () => {
   })
 
   it('is false when maxed or owned', () => {
-    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0, rook: 0 } }), 'speed:red', 999)).toBe(false)
+    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0, rook: 0, seer: 0 } }), 'speed:red', 999)).toBe(false)
     expect(canBuy(withLevels({ collect: true }), 'collect', 999)).toBe(false)
   })
 
@@ -211,5 +217,58 @@ describe('sameSkills / cloneSkills', () => {
     const b = cloneSkills(a)
     b.speed.red = 2
     expect(a.speed.red).toBe(0)
+  })
+})
+
+describe('seer ball catalogue', () => {
+  it('adds the seer after Torre for 25 with Velocidad and Videncia but no Fuerza', () => {
+    expect(node('seer')).toMatchObject({
+      trunk: 'balls',
+      name: 'Bolita vidente',
+      costs: [25],
+      requires: ['rook'],
+      layout: { col: 4, row: 0 },
+    })
+    expect(node('seer').describe(1)).toBe('Revela todo lo oculto alrededor de donde golpea. Fuerza 0,5.')
+    expect(node('speed:seer')).toMatchObject({ costs: [8, 15, 30, 60], requires: ['seer'], layout: { col: 4, row: -1 } })
+    expect(node('sight:seer')).toMatchObject({
+      name: 'Videncia (vidente)',
+      costs: [8, 15, 30, 60],
+      requires: ['seer'],
+      layout: { col: 4, row: 1 },
+    })
+    expect(SKILL_NODES.some((n) => (n.id as string) === 'strength:seer')).toBe(false)
+  })
+
+  it('describes Videncia as a radius of 5 + 1.25 cells per level', () => {
+    expect([1, 2, 3, 4].map((l) => node('sight:seer').describe(l))).toEqual([
+      'Revela en un radio de 6,25 celdas',
+      'Revela en un radio de 7,5 celdas',
+      'Revela en un radio de 8,75 celdas',
+      'Revela en un radio de 10 celdas',
+    ])
+    expect([0, 1, 2, 3, 4].map(seerSight)).toEqual([5, 6.25, 7.5, 8.75, 10])
+    expect(node('speed:seer').describe(1)).toBe('Se mueve ×1,75')
+  })
+
+  it('locks the seer behind Torre and its tracks behind the seer', () => {
+    expect(isUnlocked(withLevels({ explosive: true }), 'seer')).toBe(false)
+    expect(isUnlocked(withLevels({ rook: true }), 'seer')).toBe(true)
+    expect(isUnlocked(withLevels({ rook: true }), 'sight:seer')).toBe(false)
+    expect(isUnlocked(withLevels({ seer: true }), 'sight:seer')).toBe(true)
+    expect(isUnlocked(withLevels({ seer: true }), 'speed:seer')).toBe(true)
+  })
+
+  it('buys and levels Videncia without touching other tracks', () => {
+    const base = withLevels({ seer: true })
+    const once = buy(base, 'sight:seer')
+    expect(once.sight.seer).toBe(1)
+    expect(base.sight.seer).toBe(0)
+    expect(nodeLevel(once, 'sight:seer')).toBe(1)
+    expect(nextCost(once, 'sight:seer')).toBe(15)
+    expect(maxLevel('sight:seer')).toBe(4)
+    expect(sameSkills(once, base)).toBe(false)
+    expect(sameSkills(cloneSkills(once), once)).toBe(true)
+    expect(nodeLevel(buy(base, 'speed:seer'), 'speed:seer')).toBe(1)
   })
 })

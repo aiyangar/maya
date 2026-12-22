@@ -4,10 +4,7 @@ import type { Board } from './types'
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
-export function revealCompletedGlyph(board: Board, x: number, y: number): number[] {
-  if (!inBounds(board, x, y) || board.kind[idx(board, x, y)] !== Cell.White) return []
-
-  const start = idx(board, x, y)
+function whitePiece(board: Board, start: number): { cells: number[]; complete: boolean } {
   const seen = new Set<number>([start])
   const stack = [start]
   let complete = true
@@ -31,14 +28,38 @@ export function revealCompletedGlyph(board: Board, x: number, y: number): number
     }
     if (perimeter && board.revealed[i] === 0) complete = false
   }
-  if (!complete) return []
+  return { cells: [...seen], complete }
+}
 
+function revealAll(board: Board, cells: number[]): number[] {
   const revealedNow: number[] = []
-  for (const i of seen) {
+  for (const i of cells) {
     if (board.revealed[i] === 0) {
       board.revealed[i] = 1
       revealedNow.push(i)
     }
   }
   return revealedNow
+}
+
+export function revealCompletedGlyph(board: Board, x: number, y: number): number[] {
+  if (!inBounds(board, x, y) || board.kind[idx(board, x, y)] !== Cell.White) return []
+  const piece = whitePiece(board, idx(board, x, y))
+  return piece.complete ? revealAll(board, piece.cells) : []
+}
+
+// Cells in `fresh` were revealed just now, so a piece they complete counts them as part of its reveal.
+export function revealCompletedGlyphs(board: Board, fresh: readonly number[]): number[][] {
+  const freshSet = new Set(fresh)
+  const visited = new Set<number>()
+  const completed: number[][] = []
+  for (const start of fresh) {
+    if (board.kind[start] !== Cell.White || visited.has(start)) continue
+    const piece = whitePiece(board, start)
+    for (const i of piece.cells) visited.add(i)
+    if (!piece.complete) continue
+    const cells = piece.cells.filter((i) => freshSet.has(i))
+    completed.push([...cells, ...revealAll(board, piece.cells)])
+  }
+  return completed
 }

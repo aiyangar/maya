@@ -31,7 +31,11 @@ describe('treeLayout', () => {
         expect(box(`strength:${kind}:${level}`)).toMatchObject({ node: `strength:${kind}`, level, col, row: level })
       }
     }
-    expect(boxes).toHaveLength(2 + 4 + 32)
+    for (let level = 1; level <= 4; level++) {
+      expect(box(`speed:seer:${level}`)).toMatchObject({ node: 'speed:seer', level, col: 4, row: -level })
+      expect(box(`sight:seer:${level}`)).toMatchObject({ node: 'sight:seer', level, col: 4, row: level })
+    }
+    expect(boxes).toHaveLength(2 + 5 + 40)
   })
 
   it('uses integer grid coordinates and unique keys', () => {
@@ -48,9 +52,11 @@ describe('treeLayout', () => {
       { from: 'red', to: 'piercing' },
       { from: 'piercing', to: 'explosive' },
       { from: 'explosive', to: 'rook' },
+      { from: 'rook', to: 'seer' },
     ]
-    for (const kind of ['red', 'piercing', 'explosive', 'rook']) {
-      for (const track of ['speed', 'strength']) {
+    const tracks = (kind: string) => (kind === 'seer' ? ['speed', 'sight'] : ['speed', 'strength'])
+    for (const kind of ['red', 'piercing', 'explosive', 'rook', 'seer']) {
+      for (const track of tracks(kind)) {
         expected.push({ from: kind, to: `${track}:${kind}:1` })
         for (let level = 2; level <= 4; level++) {
           expected.push({ from: `${track}:${kind}:${level - 1}`, to: `${track}:${kind}:${level}` })

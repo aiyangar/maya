@@ -54,6 +54,36 @@ describe('findRevealedGolden', () => {
 })
 
 describe('predictGoldenImpact', () => {
+  it('predicts a golden break by a seer direct hit within one step of real play', () => {
+    const s = playing()
+    setGolden(s, 15, 10, true)
+    s.board.kind[idx(s.board, 15, 7)] = Cell.Silver
+    const ball = makeBall(s.nextBallId++, 10, 10, 0, CONFIG.BALL_SPEED, CONFIG.SEER_DAMAGE, 'seer', CONFIG.SEER_SIGHT_RADIUS)
+    s.balls.push(ball)
+    const impact = predictGoldenImpact(s, CONFIG.CEREMONY_LOOKAHEAD_STEPS)
+    const real = stepsUntilGolden(s, 200)
+    expect(real).not.toBeNull()
+    expect(impact).toMatchObject({ ballId: ball.id, x: 15, y: 10 })
+    expect(Math.abs(impact!.stepsAhead - real!)).toBeLessThanOrEqual(1)
+    expect(s.board.revealed[idx(s.board, 15, 7)]).toBe(0)
+  })
+
+  it('predicts the seer hit that breaks a golden its previous direct hit only revealed', () => {
+    const s = playing()
+    setGolden(s, 15, 10, false)
+    s.board.kind[idx(s.board, 11, 10)] = Cell.White
+    s.board.revealed[idx(s.board, 11, 10)] = 1
+    const ball = makeBall(s.nextBallId++, 12, 10, 0, CONFIG.BALL_SPEED, CONFIG.SEER_DAMAGE, 'seer', CONFIG.SEER_SIGHT_RADIUS)
+    s.balls.push(ball)
+    for (let n = 0; n < 200 && findRevealedGolden(s.board) === null; n++) tick(s, CONFIG.PHYSICS_DT)
+    expect(findRevealedGolden(s.board)).toEqual({ x: 15, y: 10 })
+    const impact = predictGoldenImpact(s, CONFIG.CEREMONY_LOOKAHEAD_STEPS)
+    const real = stepsUntilGolden(s, 200)
+    expect(real).not.toBeNull()
+    expect(impact).toMatchObject({ ballId: ball.id, x: 15, y: 10 })
+    expect(Math.abs(impact!.stepsAhead - real!)).toBeLessThanOrEqual(1)
+  })
+
   it('predicts the ball, the cell and the step within one of real play', () => {
     const s = playing()
     setGolden(s, 15, 10, true)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { trackOf } from '../core/skills'
+import { BALL_KINDS, trackOf } from '../core/skills'
 import type { BallKindId, NodeId, SkillNode, SkillState } from '../core/skills'
 import { boxState, panelFor, treeLayout } from './treeLayout'
 import type { Box, BoxState, Edge } from './treeLayout'
@@ -16,8 +16,9 @@ const BALL_COLOR: Record<BallKindId, string> = {
   piercing: '#cfe3ff',
   explosive: '#ffb347',
   rook: '#2fd4c4',
+  seer: '#b48cff',
 }
-const TRACK_MARK = { speed: '↑', strength: '✦' } as const
+const TRACK_MARK = { speed: '↑', strength: '✦', sight: '◉' } as const
 const GENERAL_ICON: Partial<Record<NodeId, string>> = { collect: '↩', timeBoost: '»' }
 
 const TRUNKS: { id: SkillNode['trunk']; label: string }[] = [
@@ -38,7 +39,9 @@ const gridVars = {
 } as CSSProperties
 
 function ballOf(box: Box): BallKindId | null {
-  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive' || box.node === 'rook') return box.node
+  if (box.node === 'red') return 'red'
+  const direct = BALL_KINDS.find((k) => k === box.node)
+  if (direct) return direct
   return trackOf(box.node)?.ball ?? null
 }
 
