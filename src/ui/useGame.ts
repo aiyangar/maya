@@ -378,7 +378,6 @@ export function useGame() {
       cameraRef.current = { cx: 50, cy: 50, zoom: 1, mode: 'auto' }
       aimRef.current = null
       armedRef.current = false
-      ballKindRef.current = 'red'
       boostRef.current = createBoost()
       needsFitRef.current = true
       setShowComplete(false)

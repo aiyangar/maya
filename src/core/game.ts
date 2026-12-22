@@ -162,9 +162,15 @@ export function tick(s: GameState, dtSeconds: number, maxDt: number = CONFIG.MAX
   const events: GameEvent[] = []
   s.accumulator += Math.min(Math.max(dtSeconds, 0), maxDt)
   while (s.accumulator >= CONFIG.PHYSICS_DT - TIME_EPSILON) {
+    const before = events.length
     physicsStep(s, events)
     s.time += CONFIG.PHYSICS_DT
     s.accumulator -= CONFIG.PHYSICS_DT
+    // The ceremony must predict the golden break from the next frame, so a reveal ends this one.
+    if (events.slice(before).some((e) => e.type === 'goldenRevealed')) {
+      s.accumulator = 0
+      break
+    }
   }
   return events
 }

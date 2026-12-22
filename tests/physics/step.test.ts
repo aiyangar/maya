@@ -477,6 +477,21 @@ describe('stepBalls with an explosive ball', () => {
     expectInsideEmptyCell(board, ball)
   })
 
+  it('announces no blast when every hit was white', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    reveal(board, 55, 50, Cell.White)
+    const ball = explosive(1, 50, 50, 0)
+    const rng = createRng(1)
+    let collisions = 0
+    for (let i = 0; i < 200 && ball.vx > 0; i++) {
+      const out = stepBalls([ball], board, rng, DT)
+      collisions += out.collisions.length
+      expect(out.blasts).toEqual([])
+    }
+    expect(collisions).toBeGreaterThan(0)
+    expect(ball.vx).toBeLessThan(0)
+  })
+
   it('reports no blasts for red and piercing balls', () => {
     const board = createBoard(CONFIG.BOARD_SIZE)
     reveal(board, 55, 50, Cell.Red)

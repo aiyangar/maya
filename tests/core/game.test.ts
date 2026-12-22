@@ -3,7 +3,7 @@ import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
 import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
-import { defaultSkills } from '../../src/core/skills'
+import { defaultSkills, nextCost } from '../../src/core/skills'
 import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
 import { Cell } from '../../src/core/types'
@@ -330,6 +330,17 @@ describe('tick', () => {
     expect(s.balls[0].x).not.toBe(x)
   })
 
+  it('stops the frame at the reveal step and drops the leftover time', () => {
+    const s = playing()
+    aimAt(s, Cell.Golden)
+    const events = tick(s, 2.5, 2.5)
+    expect(events[events.length - 1].type).toBe('goldenRevealed')
+    expect(events.some((e) => e.type === 'golden')).toBe(false)
+    expect(s.accumulator).toBe(0)
+    expect(s.time).toBeLessThan(0.5)
+    expect(s.board.revealed[idx(s.board, 12, 10)]).toBe(1)
+  })
+
   it('the reveal hit scores nothing and does not complete the level', () => {
     const s = playing()
     aimAt(s, Cell.Golden)
@@ -351,11 +362,12 @@ describe('tick', () => {
 })
 
 describe('skills', () => {
-  it('buySkill needs COLLECT_COST coins', () => {
+  it('buySkill needs the collect cost in coins', () => {
     const s = playing()
-    s.coins = 2
+    const cost = nextCost(defaultSkills(), 'collect')!
+    s.coins = cost - 1
     expect(buySkill(s, 'collect')).toBe(false)
-    s.coins = 3
+    s.coins = cost
     expect(buySkill(s, 'collect')).toBe(true)
     expect(s.coins).toBe(0)
     expect(s.skills.collect).toBe(true)

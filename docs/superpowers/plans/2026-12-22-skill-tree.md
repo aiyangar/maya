@@ -60,9 +60,9 @@
 **Files:** Modify `src/core/game.ts`, `src/persistence/progress.ts`, `src/ui/useGame.ts` (sync), tests.
 
 **Interfaces:** `GameState.skills: SkillState`; `buySkill(s: GameState, id: SkillId): boolean` (uses `canBuy`/`buy`, deducts `nextCost`); carry `skills: SkillState`; `Progress.skills: SkillState`, version 2, v1 migration.
-- [ ] **Step 1: Failing tests:** buySkill deducts the right cost per level and refuses when maxed/insufficient; progress round-trip v2; v1 `{collect:true}` → v2 with collect true and other defaults (Review Focus 3); invalid v2 (redStrength 5, piercing "yes") → defaults.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement**; update the wallet sync in useGame to compare/copy the full `SkillState`. **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): skill state in game and progress v2`.
+- [x] **Step 1: Failing tests:** buySkill deducts the right cost per level and refuses when maxed/insufficient; progress round-trip v2; v1 `{collect:true}` → v2 with collect true and other defaults (Review Focus 3); invalid v2 (redStrength 5, piercing "yes") → defaults.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement**; update the wallet sync in useGame to compare/copy the full `SkillState`. **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): skill state in game and progress v2`.
 
 ### Task 3: Recoger rework (`feature/skill-tree`)
 
