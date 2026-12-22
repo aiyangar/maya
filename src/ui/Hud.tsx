@@ -31,7 +31,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 function CollectButton({ hud, onBuy, onToggle }: { hud: HudSnapshot; onBuy(): void; onToggle(): void }) {
   if (!hud.collectOwned) {
     return (
-      <button className={button} disabled={hud.coins < CONFIG.COLLECT_COST} onClick={onBuy}>
+      <button className={button} disabled={hud.locked || hud.coins < CONFIG.COLLECT_COST} onClick={onBuy}>
         Recoger ({CONFIG.COLLECT_COST} monedas)
       </button>
     )
@@ -46,7 +46,7 @@ function CollectButton({ hud, onBuy, onToggle }: { hud: HudSnapshot; onBuy(): vo
   return (
     <button
       className={`${button} ${hud.armedCollect ? 'bg-amber-300/30! ring-1 ring-amber-200/60' : ''}`}
-      disabled={hud.phase !== 'playing'}
+      disabled={hud.locked || hud.phase !== 'playing'}
       aria-pressed={hud.armedCollect}
       onClick={onToggle}
     >
@@ -94,12 +94,12 @@ export function Hud(props: HudProps) {
       <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
         <CollectButton hud={hud} onBuy={props.onBuyCollect} onToggle={props.onToggleCollect} />
         {hud.cameraManual && (
-          <button className={button} onClick={props.onFollowCamera}>
+          <button className={button} disabled={hud.locked} onClick={props.onFollowCamera}>
             Seguir cámara
           </button>
         )}
         {hud.goldenFound && !props.showComplete && (
-          <button className={button} onClick={props.onNextLevel}>
+          <button className={button} disabled={hud.locked} onClick={props.onNextLevel}>
             Siguiente nivel
           </button>
         )}
@@ -110,7 +110,7 @@ export function Hud(props: HudProps) {
           <div className={`pointer-events-auto flex flex-col items-center gap-2 ${panel}`}>
             <p className="text-sm text-amber-200/90">¡Encontraste el Pixel Dorado!</p>
             <div className="flex gap-2">
-              <button className={button} onClick={props.onNextLevel}>
+              <button className={button} disabled={hud.locked} onClick={props.onNextLevel}>
                 Siguiente nivel
               </button>
               <button className={button} onClick={props.onDismissComplete}>

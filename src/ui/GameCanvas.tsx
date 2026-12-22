@@ -16,7 +16,7 @@ type Gesture =
   | { kind: 'pinch'; distance: number; mid: Point }
 
 export function GameCanvas({ game }: { game: GameController }) {
-  const { canvasRef, cameraRef, setCamera } = game
+  const { canvasRef, cameraRef, setCamera, isLocked } = game
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture>({ kind: 'none' })
 
@@ -47,6 +47,7 @@ export function GameCanvas({ game }: { game: GameController }) {
     if (!canvas) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (isLocked()) return
       const rect = canvas.getBoundingClientRect()
       const sx = (e.clientX - rect.left) * (canvas.width / rect.width)
       const sy = (e.clientY - rect.top) * (canvas.height / rect.height)
@@ -55,10 +56,16 @@ export function GameCanvas({ game }: { game: GameController }) {
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [canvasRef, cameraRef, setCamera])
+  }, [canvasRef, cameraRef, setCamera, isLocked])
+
+  const cancelGesture = () => {
+    game.setAim(null)
+    gesture.current = { kind: 'none' }
+  }
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     game.resumeAudio()
+    if (game.isLocked()) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = toBuffer(e.clientX, e.clientY)
     pointers.current.set(e.pointerId, p)
@@ -97,6 +104,10 @@ export function GameCanvas({ game }: { game: GameController }) {
     if (!pointers.current.has(e.pointerId)) return
     const p = toBuffer(e.clientX, e.clientY)
     pointers.current.set(e.pointerId, p)
+    if (game.isLocked()) {
+      if (gesture.current.kind !== 'none') cancelGesture()
+      return
+    }
     const g = gesture.current
     const canvas = canvasRef.current!
 
@@ -119,6 +130,10 @@ export function GameCanvas({ game }: { game: GameController }) {
 
   const endPointer = (e: ReactPointerEvent<HTMLCanvasElement>, launch: boolean) => {
     if (!pointers.current.delete(e.pointerId)) return
+    if (game.isLocked()) {
+      cancelGesture()
+      return
+    }
     const g = gesture.current
     const aim = game.aimRef.current
     if (g.kind === 'aim' && aim) {

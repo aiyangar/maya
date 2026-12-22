@@ -8,6 +8,8 @@ import { loadGame, saveGame } from '../persistence/save'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
+import { duckGain, timeScale } from './ceremony'
+import { ceremonyCameraTarget, restoredCamera, useCeremony } from './useCeremony'
 
 export type Aim = { x: number; y: number; angle: number }
 
@@ -23,19 +25,21 @@ export type HudSnapshot = {
   armedCollect: boolean
   cameraManual: boolean
   goldenFound: boolean
+  locked: boolean
 }
 
 const WHOLE_BOARD: Bounds = { minX: 0, minY: 0, maxX: CONFIG.BOARD_SIZE - 1, maxY: CONFIG.BOARD_SIZE - 1 }
 const SNAPSHOT_INTERVAL_S = 0.1
 const AUTOSAVE_MS = 5000
 const IMPORTANT_EVENTS = new Set<GameEvent['type']>(['levelComplete', 'ballEarned', 'silver', 'mine'])
+const CEREMONY_CAMERA_SPEEDUP = 2
 
 function cameraTarget(s: GameState, viewW: number, viewH: number): CameraTarget {
   const open = s.phase === 'playing' ? openBounds(s.board) : null
   return open ? fitBounds(open, viewW, viewH, 6) : fitBounds(WHOLE_BOARD, viewW, viewH, 2)
 }
 
-function takeSnapshot(s: GameState, cameraManual: boolean, armedCollect: boolean): HudSnapshot {
+function takeSnapshot(s: GameState, cameraManual: boolean, armedCollect: boolean, locked: boolean): HudSnapshot {
   return {
     level: s.level,
     phase: s.phase,
@@ -48,6 +52,7 @@ function takeSnapshot(s: GameState, cameraManual: boolean, armedCollect: boolean
     armedCollect,
     cameraManual,
     goldenFound: s.goldenFound,
+    locked,
   }
 }
 
@@ -64,15 +69,19 @@ export function useGame() {
   const needsFitRef = useRef(true)
   const aimRef = useRef<Aim | null>(null)
   const armedRef = useRef(false)
-  const [hud, setHud] = useState<HudSnapshot>(() => takeSnapshot(initial, false, false))
+  const { ceremonyRef, burstRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
+    useCeremony()
+  const [hud, setHud] = useState<HudSnapshot>(() => takeSnapshot(initial, false, false, false))
   const [showComplete, setShowComplete] = useState(false)
 
   const refreshHud = useCallback(() => {
     const s = stateRef.current
     if (armedRef.current && (s.phase !== 'playing' || s.time < s.collectReadyAt)) armedRef.current = false
-    const next = takeSnapshot(s, cameraRef.current.mode === 'manual', armedRef.current)
+    const c = ceremonyRef.current
+    const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
+    const next = takeSnapshot(s, realCamera.mode === 'manual', armedRef.current, isLocked())
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
-  }, [])
+  }, [ceremonyRef, isLocked])
 
   const handleEvents = useCallback(
     (events: GameEvent[]) => {
@@ -80,11 +89,11 @@ export function useGame() {
       for (const e of events) {
         synth.play(e)
         if (IMPORTANT_EVENTS.has(e.type)) important = true
-        if (e.type === 'levelComplete') setShowComplete(true)
+        if (handleCeremonyEvent(e, cameraRef.current)) setShowComplete(true)
       }
       if (important) refreshHud()
     },
-    [synth, refreshHud],
+    [synth, refreshHud, handleCeremonyEvent],
   )
 
   useEffect(() => {
@@ -105,14 +114,27 @@ export function useGame() {
       const dt = last === null ? 0 : (now - last) / 1000
       last = now
       const s = stateRef.current
-      handleEvents(tick(s, dt))
+      const startPhase = ceremonyRef.current.phase
+      handleEvents(tick(s, dt * timeScale(ceremonyRef.current)))
 
       if (needsFitRef.current) {
         cameraRef.current = { ...fitBounds(WHOLE_BOARD, w, h, 2), mode: 'auto' }
         needsFitRef.current = false
       }
-      cameraRef.current = followStep(cameraRef.current, cameraTarget(s, w, h), dt)
-      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000)
+      const step = advance(s, cameraRef.current, dt, startPhase)
+      synth.setDuck(duckGain(ceremonyRef.current))
+
+      const forced = ceremonyCameraTarget(ceremonyRef.current, w, h)
+      cameraRef.current = forced
+        ? followStep({ ...cameraRef.current, mode: 'auto' }, forced, dt * CEREMONY_CAMERA_SPEEDUP)
+        : followStep(cameraRef.current, cameraTarget(s, w, h), dt)
+      if (step.restore) cameraRef.current = restoredCamera(step.restore, cameraRef.current)
+      if (step.showComplete) setShowComplete(true)
+      if (step.phaseChanged) {
+        if (isLocked()) aimRef.current = null
+        refreshHud()
+      }
+      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current })
 
       sinceSnapshot += dt
       if (sinceSnapshot >= SNAPSHOT_INTERVAL_S) {
@@ -122,7 +144,7 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [handleEvents, refreshHud])
+  }, [handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, synth])
 
   useEffect(() => {
     const save = () => saveGame(stateRef.current)
@@ -206,26 +228,28 @@ export function useGame() {
   const goNextLevel = useCallback(() => {
     const s = stateRef.current
     nextLevel(s)
+    resetCeremony()
     aimRef.current = null
     armedRef.current = false
     needsFitRef.current = true
     setShowComplete(false)
     saveGame(s)
     refreshHud()
-  }, [refreshHud])
+  }, [refreshHud, resetCeremony])
 
   const dismissComplete = useCallback(() => setShowComplete(false), [])
 
   const startNewGame = useCallback(() => {
     const s = newGame(Date.now() >>> 0)
     stateRef.current = s
+    resetCeremony()
     aimRef.current = null
     armedRef.current = false
     needsFitRef.current = true
     setShowComplete(false)
     saveGame(s)
     refreshHud()
-  }, [refreshHud])
+  }, [refreshHud, resetCeremony])
 
   return {
     canvasRef,
@@ -234,6 +258,7 @@ export function useGame() {
     aimRef,
     armedRef,
     hud,
+    isLocked,
     setAim,
     showComplete,
     resumeAudio,
