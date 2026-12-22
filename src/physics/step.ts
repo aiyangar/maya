@@ -11,7 +11,7 @@ const INSET = 1e-6
 const CORNER_TOLERANCE = 1e-9
 const ANTILOCK_MIN_RAD = 0.03
 
-type Crossing = 'x' | 'y' | 'corner'
+type Hit = { hx: number; hy: number; flipX: boolean; flipY: boolean }
 
 function cellOf(p: number, size: number): number {
   return Math.min(size - 1, Math.max(0, Math.floor(p)))
@@ -48,10 +48,22 @@ function countIdleBounce(ball: Ball, rng: Rng): void {
   ball.idleBounces = 0
 }
 
-function resolveCorner(board: Board, cx: number, cy: number, sx: number, sy: number): Crossing | null {
-  if (isSolid(board, cx + sx, cy)) return 'x'
-  if (isSolid(board, cx, cy + sy)) return 'y'
-  if (isSolid(board, cx + sx, cy + sy)) return 'corner'
+function findHit(
+  board: Board,
+  cx: number,
+  cy: number,
+  sx: number,
+  sy: number,
+  crossesX: boolean,
+  crossesY: boolean,
+): Hit | null {
+  const xSide = crossesX && isSolid(board, cx + sx, cy)
+  const ySide = crossesY && isSolid(board, cx, cy + sy)
+  if (xSide) return { hx: cx + sx, hy: cy, flipX: true, flipY: ySide }
+  if (ySide) return { hx: cx, hy: cy + sy, flipX: false, flipY: true }
+  if (crossesX && crossesY && isSolid(board, cx + sx, cy + sy)) {
+    return { hx: cx + sx, hy: cy + sy, flipX: true, flipY: true }
+  }
   return null
 }
 
@@ -83,44 +95,30 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
 
     const xEdge = crossesX && outOfBounds(board, cx + sx)
     const yEdge = crossesY && outOfBounds(board, cy + sy)
-    if (xEdge || yEdge) {
-      if (xEdge) {
-        ball.vx = -ball.vx
-        if (sx > 0) ball.x = board.size - INSET
-      }
-      if (yEdge) {
-        ball.vy = -ball.vy
-        if (sy > 0) ball.y = board.size - INSET
-      }
-      edgeBounces++
-      countIdleBounce(ball, rng)
-      continue
-    }
-
-    const hit: Crossing | null = isCorner
-      ? resolveCorner(board, cx, cy, sx, sy)
-      : crossesX
-        ? isSolid(board, cx + sx, cy) ? 'x' : null
-        : isSolid(board, cx, cy + sy) ? 'y' : null
-    if (hit === null) {
+    const hit = xEdge || yEdge ? null : findHit(board, cx, cy, sx, sy, crossesX, crossesY)
+    if (!xEdge && !yEdge && hit === null) {
       if (crossesX) cx += sx
       if (crossesY) cy += sy
       continue
     }
 
-    const hx = hit === 'y' ? cx : cx + sx
-    const hy = hit === 'x' ? cy : cy + sy
-    if (hit !== 'y') {
-      ball.vx = -ball.vx
-      ball.x = bx - sx * INSET
+    // Any bounce leaves the ball strictly inside (cx, cy), so floor() never maps it into a solid cell.
+    if (crossesX) ball.x = bx - sx * INSET
+    if (crossesY) ball.y = by - sy * INSET
+
+    if (hit === null) {
+      if (xEdge) ball.vx = -ball.vx
+      if (yEdge) ball.vy = -ball.vy
+      edgeBounces++
+      countIdleBounce(ball, rng)
+      continue
     }
-    if (hit !== 'x') {
-      ball.vy = -ball.vy
-      ball.y = by - sy * INSET
-    }
+
+    if (hit.flipX) ball.vx = -ball.vx
+    if (hit.flipY) ball.vy = -ball.vy
     const behavior = BEHAVIORS[ball.kind]
-    const result = applyHit(board, hx, hy, behavior.damage(ball))
-    const collision: Collision = { ballId: ball.id, cx: hx, cy: hy, result }
+    const result = applyHit(board, hit.hx, hit.hy, behavior.damage(ball))
+    const collision: Collision = { ballId: ball.id, cx: hit.hx, cy: hit.hy, result }
     collisions.push(collision)
     behavior.onCollision?.(ball, collision, board)
     if (result.outcome === 'white') countIdleBounce(ball, rng)

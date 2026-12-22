@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
-import { createRng } from '../../src/core/rng'
+import { generateLevel } from '../../src/core/level'
+import { createRng, nextFloat, nextInt } from '../../src/core/rng'
 import { Cell } from '../../src/core/types'
 import type { Board } from '../../src/core/types'
 import { makeBall } from '../../src/physics/ball'
@@ -12,6 +13,36 @@ const DT = CONFIG.PHYSICS_DT
 
 function setCell(board: Board, x: number, y: number, kind: number) {
   board.kind[idx(board, x, y)] = kind
+}
+
+function expectInsideEmptyCell(board: Board, ball: Ball) {
+  const cx = Math.floor(ball.x)
+  const cy = Math.floor(ball.y)
+  expect(cx).toBeGreaterThanOrEqual(0)
+  expect(cx).toBeLessThan(board.size)
+  expect(cy).toBeGreaterThanOrEqual(0)
+  expect(cy).toBeLessThan(board.size)
+  expect(board.kind[idx(board, cx, cy)], `ball ${ball.id} inside (${cx}, ${cy})`).toBe(Cell.Empty)
+}
+
+function runConcaveCorner(solids: [number, number][], start: [number, number], angle: number) {
+  const board = createBoard(CONFIG.BOARD_SIZE)
+  for (const [x, y] of solids) setCell(board, x, y, Cell.Violet)
+  const rng = createRng(1)
+  const ball = makeBall(1, start[0], start[1], angle, CONFIG.BALL_SPEED)
+  const before = { vx: ball.vx, vy: ball.vy }
+  let first: Collision | undefined
+  let after: { vx: number; vy: number } | undefined
+  for (let i = 0; i < 300; i++) {
+    const out = stepBalls([ball], board, rng, DT)
+    expectInsideEmptyCell(board, ball)
+    if (!first && out.collisions.length > 0) {
+      first = out.collisions[0]
+      expect(out.collisions).toHaveLength(1)
+      after = { vx: ball.vx, vy: ball.vy }
+    }
+  }
+  return { first, before, after }
 }
 
 function speedOf(ball: Ball) {
@@ -140,5 +171,50 @@ describe('stepBalls', () => {
     const b = run()
     expect(a.balls).toEqual(b.balls)
     expect(a.kind).toEqual(b.kind)
+  })
+
+  it('reflects both components off a concave corner with positive velocity without entering a cell', () => {
+    const { first, before, after } = runConcaveCorner(
+      [
+        [15, 14],
+        [14, 15],
+      ],
+      [10, 10],
+      Math.PI / 4,
+    )
+    expect(first).toMatchObject({ cx: 15, cy: 14 })
+    expect(Math.sign(after?.vx ?? 0)).toBe(-Math.sign(before.vx))
+    expect(Math.sign(after?.vy ?? 0)).toBe(-Math.sign(before.vy))
+  })
+
+  it('reflects both components off a concave corner with negative velocity without entering a cell', () => {
+    const { first, before, after } = runConcaveCorner(
+      [
+        [84, 85],
+        [85, 84],
+      ],
+      [89, 89],
+      (-3 * Math.PI) / 4,
+    )
+    expect(first).toMatchObject({ cx: 84, cy: 85 })
+    expect(Math.sign(after?.vx ?? 0)).toBe(-Math.sign(before.vx))
+    expect(Math.sign(after?.vy ?? 0)).toBe(-Math.sign(before.vy))
+  })
+
+  it('never leaves a ball inside a non-empty cell on a generated level', () => {
+    for (const seed of [3, 17, 99]) {
+      const rng = createRng(seed)
+      const board = generateLevel(1 + (seed % CONFIG.MAX_LEVEL), rng)
+      for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) setCell(board, x, y, Cell.Empty)
+      const balls: Ball[] = []
+      for (let id = 0; id < 8; id++) {
+        const angle = id % 2 === 0 ? (nextInt(rng, 8) * Math.PI) / 4 : nextFloat(rng) * 2 * Math.PI
+        balls.push(makeBall(id, nextInt(rng, 50), nextInt(rng, 50), angle, CONFIG.BALL_SPEED))
+      }
+      for (let i = 0; i < 2000; i++) {
+        stepBalls(balls, board, rng, DT)
+        for (const ball of balls) expectInsideEmptyCell(board, ball)
+      }
+    }
   })
 })
