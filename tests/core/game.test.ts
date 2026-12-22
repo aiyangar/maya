@@ -3,6 +3,7 @@ import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
 import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
+import { defaultSkills } from '../../src/core/skills'
 import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
 import { Cell } from '../../src/core/types'
@@ -39,7 +40,7 @@ describe('newGame', () => {
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(0)
-    expect(s.skills).toEqual({ collect: false })
+    expect(s.skills).toEqual(defaultSkills())
     expect(s.nextBallId).toBe(1)
     expect(s.time).toBe(0)
   })
@@ -50,16 +51,16 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const s = newGame(7, 5, { coins: 4, skills: { collect: true } })
+    const s = newGame(7, 5, { coins: 4, skills: { ...defaultSkills(), redSpeed: 2, collect: true } })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
-    expect(s.skills).toEqual({ collect: true })
+    expect(s.skills).toEqual({ ...defaultSkills(), redSpeed: 2, collect: true })
   })
 
   it('builds the chosen level board from its numerals', () => {
-    const s = newGame(7, 5, { coins: 0, skills: { collect: false } })
+    const s = newGame(7, 5, { coins: 0, skills: defaultSkills() })
     const mask = numeralMask(5, CONFIG.BOARD_SIZE)
     for (let i = 0; i < mask.length; i++) {
       expect(s.board.kind[i] === Cell.White).toBe(mask[i] === 1)
@@ -67,7 +68,7 @@ describe('newGame', () => {
   })
 
   it('copies carried skills instead of aliasing them', () => {
-    const skills = { collect: false }
+    const skills = defaultSkills()
     const s = newGame(7, 5, { coins: 0, skills })
     s.skills.collect = true
     expect(skills.collect).toBe(false)
@@ -289,6 +290,30 @@ describe('skills', () => {
     expect(buySkill(s, 'collect')).toBe(true)
     expect(s.coins).toBe(0)
     expect(s.skills.collect).toBe(true)
+  })
+
+  it('buySkill deducts the cost of each level and refuses when maxed', () => {
+    const s = playing()
+    s.coins = 100
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(95)
+    expect(s.skills.redStrength).toBe(2)
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(85)
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(65)
+    expect(s.skills.redStrength).toBe(4)
+    expect(buySkill(s, 'redStrength')).toBe(false)
+    expect(s.coins).toBe(65)
+  })
+
+  it('buySkill refuses when coins are insufficient for the next level', () => {
+    const s = playing()
+    s.skills.redSpeed = 2
+    s.coins = 9
+    expect(buySkill(s, 'redSpeed')).toBe(false)
+    expect(s.skills.redSpeed).toBe(2)
+    expect(s.coins).toBe(9)
   })
 
   it('buySkill fails if already owned', () => {

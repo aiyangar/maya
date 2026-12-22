@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SKILLS, buy, canBuy, defaultSkills, deliveredSkills, nextCost, skillLevel } from '../../src/core/skills'
+import { SKILLS, buy, canBuy, defaultSkills, deliveredSkills, nextCost, sameSkills, skillLevel } from '../../src/core/skills'
 
 const costsOf = (id: string) => SKILLS.find((s) => s.id === id)?.costs
 
@@ -80,5 +80,13 @@ describe('buy', () => {
     expect(b.redStrength).toBe(2)
     expect(base).toEqual(defaultSkills())
     expect(buy(b, 'redStrength').redStrength).toBe(3)
+  })
+})
+
+describe('sameSkills', () => {
+  it('is true for equal states and false when any field differs', () => {
+    expect(sameSkills(defaultSkills(), defaultSkills())).toBe(true)
+    expect(sameSkills(defaultSkills(), { ...defaultSkills(), redSpeed: 2 })).toBe(false)
+    expect(sameSkills(defaultSkills(), { ...defaultSkills(), explosive: true })).toBe(false)
   })
 })

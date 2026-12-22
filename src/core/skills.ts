@@ -100,3 +100,7 @@ export function buy(s: SkillState, id: SkillId): SkillState {
   const v = s[id]
   return { ...s, [id]: typeof v === 'boolean' ? true : v + 1 }
 }
+
+export function sameSkills(a: SkillState, b: SkillState): boolean {
+  return (Object.keys(a) as SkillId[]).every((k) => a[k] === b[k])
+}

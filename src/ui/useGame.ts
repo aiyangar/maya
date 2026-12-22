@@ -4,6 +4,7 @@ import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
 import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
+import { sameSkills } from '../core/skills'
 import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
 import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
@@ -111,7 +112,7 @@ export function useGame() {
   const syncWallet = useCallback(() => {
     const s = stateRef.current
     const p = progressRef.current
-    if (s.coins === p.coins && s.skills.collect === p.skills.collect) return
+    if (s.coins === p.coins && sameSkills(s.skills, p.skills)) return
     commitProgress({ ...p, coins: s.coins, skills: { ...s.skills } })
   }, [commitProgress])
 

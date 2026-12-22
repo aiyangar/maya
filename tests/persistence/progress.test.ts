@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { defaultSkills } from '../../src/core/skills'
 import { creditScore, defaultProgress, loadProgress, saveProgress, unlockAfter } from '../../src/persistence/progress'
 
 function memoryStorage(): Storage {
@@ -15,23 +16,60 @@ function memoryStorage(): Storage {
   }
 }
 
-const valid = { version: 1, highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
+const skillsV2 = { ...defaultSkills(), collect: true, redStrength: 3, piercing: true }
+const valid = { version: 2, highestUnlocked: 7, coins: 12, skills: skillsV2, lifetimeScore: 3400 }
+const validV1 = { version: 1, highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
 
 describe('progress persistence', () => {
   it('defaults on empty storage', () => {
     expect(loadProgress(memoryStorage())).toEqual({
       highestUnlocked: 0,
       coins: 0,
-      skills: { collect: false },
+      skills: defaultSkills(),
       lifetimeScore: 0,
     })
   })
 
   it('round-trips saved progress', () => {
     const st = memoryStorage()
-    const p = { highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
+    const p = { highestUnlocked: 7, coins: 12, skills: skillsV2, lifetimeScore: 3400 }
     saveProgress(p, st)
+    expect(JSON.parse(st.getItem('maya.progress')!).version).toBe(2)
     expect(loadProgress(st)).toEqual(p)
+  })
+
+  it('migrates v1 progress to v2 keeping collect and defaulting the rest', () => {
+    const st = memoryStorage()
+    st.setItem('maya.progress', JSON.stringify(validV1))
+    expect(loadProgress(st)).toEqual({
+      highestUnlocked: 7,
+      coins: 12,
+      skills: { ...defaultSkills(), collect: true },
+      lifetimeScore: 3400,
+    })
+  })
+
+  it('rejects v1 progress with an invalid collect flag', () => {
+    const st = memoryStorage()
+    st.setItem('maya.progress', JSON.stringify({ ...validV1, skills: { collect: 'yes' } }))
+    expect(loadProgress(st)).toEqual(defaultProgress())
+  })
+
+  it('falls back to default skills when v2 skills are invalid, keeping the rest', () => {
+    const badSkills: unknown[] = [
+      { ...skillsV2, redStrength: 5 },
+      { ...skillsV2, redSpeed: 0 },
+      { ...skillsV2, redSpeed: 1.5 },
+      { ...skillsV2, piercing: 'yes' },
+      { ...skillsV2, explosive: 1 },
+      { collect: true },
+      null,
+    ]
+    for (const skills of badSkills) {
+      const st = memoryStorage()
+      st.setItem('maya.progress', JSON.stringify({ ...valid, skills }))
+      expect(loadProgress(st)).toEqual({ highestUnlocked: 7, coins: 12, skills: defaultSkills(), lifetimeScore: 3400 })
+    }
   })
 
   it('falls back to defaults on garbage, wrong version and out-of-range values', () => {
@@ -39,7 +77,7 @@ describe('progress persistence', () => {
       'not json{',
       'null',
       '[]',
-      { ...valid, version: 2 },
+      { ...valid, version: 3 },
       { ...valid, version: undefined },
       { ...valid, highestUnlocked: 25 },
       { ...valid, highestUnlocked: -1 },
@@ -48,8 +86,6 @@ describe('progress persistence', () => {
       { ...valid, coins: 2.5 },
       { ...valid, lifetimeScore: -5 },
       { ...valid, lifetimeScore: 0.1 },
-      { ...valid, skills: { collect: 'yes' } },
-      { ...valid, skills: null },
     ]
     for (const b of bad) {
       const st = memoryStorage()
@@ -107,7 +143,7 @@ describe('unlockAfter', () => {
   })
 
   it('does not mutate its input and keeps other fields', () => {
-    const p = { highestUnlocked: 1, coins: 4, skills: { collect: true }, lifetimeScore: 9 }
+    const p = { highestUnlocked: 1, coins: 4, skills: skillsV2, lifetimeScore: 9 }
     const q = unlockAfter(p, 1)
     expect(p.highestUnlocked).toBe(1)
     expect(q).toEqual({ ...p, highestUnlocked: 2 })
@@ -124,7 +160,7 @@ describe('loadProgress legacy cleanup', () => {
     expect(loadProgress(st)).toEqual({
       highestUnlocked: 7,
       coins: 12,
-      skills: { collect: true },
+      skills: skillsV2,
       lifetimeScore: 3400,
     })
   })

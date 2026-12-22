@@ -9,6 +9,8 @@ import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng } from './rng'
+import { buy, canBuy, defaultSkills, nextCost } from './skills'
+import type { SkillId, SkillState } from './skills'
 import type { Rng } from './rng'
 import type { Board } from './types'
 
@@ -23,7 +25,7 @@ export type GameState = {
   nextBallId: number
   stats: LevelStats
   coins: number
-  skills: { collect: boolean }
+  skills: SkillState
   collectReadyAt: number
   time: number
   accumulator: number
@@ -36,7 +38,7 @@ const TIME_EPSILON = 1e-9
 export function newGame(
   seed: number,
   level = 0,
-  carry?: { coins: number; skills: { collect: boolean } },
+  carry?: { coins: number; skills: SkillState },
 ): GameState {
   const rng = createRng(seed)
   return {
@@ -48,7 +50,7 @@ export function newGame(
     nextBallId: 1,
     stats: createLevelStats(),
     coins: carry?.coins ?? 0,
-    skills: { collect: carry?.skills.collect ?? false },
+    skills: carry ? { ...carry.skills } : defaultSkills(),
     collectReadyAt: 0,
     time: 0,
     accumulator: 0,
@@ -153,10 +155,10 @@ export function tick(s: GameState, dtSeconds: number): GameEvent[] {
   return events
 }
 
-export function buySkill(s: GameState, skill: 'collect'): boolean {
-  if (s.skills[skill] || s.coins < CONFIG.COLLECT_COST) return false
-  s.coins -= CONFIG.COLLECT_COST
-  s.skills[skill] = true
+export function buySkill(s: GameState, id: SkillId): boolean {
+  if (!canBuy(s.skills, id, s.coins)) return false
+  s.coins -= nextCost(s.skills, id)!
+  s.skills = buy(s.skills, id)
   return true
 }
 
