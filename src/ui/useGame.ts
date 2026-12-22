@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSynth } from '../audio/synth'
 import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
-import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../core/game'
+import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
+import { buy, canBuy, nextCost, sameSkills } from '../core/skills'
+import type { SkillId } from '../core/skills'
 import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
 import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
@@ -36,6 +38,10 @@ const SNAPSHOT_INTERVAL_S = 0.1
 const IMPORTANT_EVENTS = new Set<GameEvent['type']>(['levelComplete', 'ballEarned', 'silver', 'mine'])
 const CEREMONY_CAMERA_SPEEDUP = 2
 
+function wallClock(): number {
+  return performance.now() / 1000
+}
+
 function cameraTarget(s: GameState, viewW: number, viewH: number): CameraTarget {
   const open = s.phase === 'playing' ? openBounds(s.board) : null
   return open ? fitBounds(open, viewW, viewH, 6) : fitBounds(WHOLE_BOARD, viewW, viewH, 2)
@@ -47,6 +53,7 @@ function takeSnapshot(
   cameraManual: boolean,
   armedCollect: boolean,
   locked: boolean,
+  nowReal: number,
 ): HudSnapshot {
   return {
     level: s.level,
@@ -56,7 +63,7 @@ function takeSnapshot(
     coins: s.coins,
     tray: s.tray,
     collectOwned: s.skills.collect,
-    collectCooldown: Math.ceil(Math.max(0, s.collectReadyAt - s.time)),
+    collectCooldown: Math.ceil(Math.max(0, s.collectReadyAtReal - nowReal)),
     armedCollect,
     cameraManual,
     goldenFound: s.goldenFound,
@@ -92,9 +99,15 @@ export function useGame() {
   const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
-    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false),
+    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false, wallClock()),
   )
   const [showComplete, setShowComplete] = useState(false)
+  const [treeOpen, setTreeOpen] = useState(false)
+  const treeOpenRef = useRef(false)
+  const pausedTotalRef = useRef(0)
+  const pausedAtRef = useRef<number | null>(null)
+
+  const realNow = useCallback(() => (pausedAtRef.current ?? wallClock()) - pausedTotalRef.current, [])
 
   const commitProgress = useCallback((p: Progress) => {
     progressRef.current = p
@@ -111,19 +124,19 @@ export function useGame() {
   const syncWallet = useCallback(() => {
     const s = stateRef.current
     const p = progressRef.current
-    if (s.coins === p.coins && s.skills.collect === p.skills.collect) return
+    if (s.coins === p.coins && sameSkills(s.skills, p.skills)) return
     commitProgress({ ...p, coins: s.coins, skills: { ...s.skills } })
   }, [commitProgress])
 
   const refreshHud = useCallback(() => {
     const s = stateRef.current
-    if (armedRef.current && (s.phase !== 'playing' || s.time < s.collectReadyAt)) armedRef.current = false
+    if (armedRef.current && (s.phase !== 'playing' || realNow() < s.collectReadyAtReal)) armedRef.current = false
     const c = ceremonyRef.current
     const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
     const total = progressRef.current.lifetimeScore + s.stats.score - creditedRef.current
-    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked())
+    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked(), realNow())
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
-  }, [ceremonyRef, isLocked])
+  }, [ceremonyRef, isLocked, realNow])
 
   const handleEvents = useCallback(
     (events: GameEvent[]) => {
@@ -164,6 +177,10 @@ export function useGame() {
       const dt = last === null ? 0 : (now - last) / 1000
       last = now
       const s = stateRef.current
+      if (treeOpenRef.current) {
+        drawFrame(ctx, s, cameraRef.current, null, now / 1000, { burst: burstRef.current, flash: flashRef.current })
+        return
+      }
       const startPhase = ceremonyRef.current.phase
       handleEvents(tick(s, dt * timeScale(ceremonyRef.current)))
 
@@ -248,25 +265,53 @@ export function useGame() {
     [refreshHud],
   )
 
-  const collect = useCallback(
-    (ballId: number) => {
-      collectBall(stateRef.current, ballId)
-      armedRef.current = false
-      refreshHud()
-    },
-    [refreshHud],
-  )
-
-  const buyCollect = useCallback(() => {
-    buySkill(stateRef.current, 'collect')
-    syncWallet()
+  const collectRandom = useCallback(() => {
+    collectRandomBall(stateRef.current, realNow())
+    armedRef.current = false
     refreshHud()
-  }, [syncWallet, refreshHud])
+  }, [refreshHud, realNow])
 
-  const toggleCollect = useCallback(() => {
-    armedRef.current = !armedRef.current
+  const openTree = useCallback(() => {
+    if (treeOpenRef.current) return
+    treeOpenRef.current = true
+    pausedAtRef.current = wallClock()
+    aimRef.current = null
+    setTreeOpen(true)
+  }, [])
+
+  const closeTree = useCallback(() => {
+    if (!treeOpenRef.current) return
+    treeOpenRef.current = false
+    if (pausedAtRef.current !== null) pausedTotalRef.current += wallClock() - pausedAtRef.current
+    pausedAtRef.current = null
+    setTreeOpen(false)
     refreshHud()
   }, [refreshHud])
+
+  const buySkillById = useCallback(
+    (id: SkillId) => {
+      if (playing) {
+        if (buySkill(stateRef.current, id)) {
+          syncWallet()
+          refreshHud()
+        }
+        return
+      }
+      const p = progressRef.current
+      if (!canBuy(p.skills, id, p.coins)) return
+      commitProgress({ ...p, coins: p.coins - nextCost(p.skills, id)!, skills: buy(p.skills, id) })
+    },
+    [playing, syncWallet, refreshHud, commitProgress],
+  )
+
+  const toggleCollect = useCallback(() => {
+    if (armedRef.current && window.matchMedia('(pointer: coarse)').matches) {
+      collectRandom()
+      return
+    }
+    armedRef.current = !armedRef.current
+    refreshHud()
+  }, [collectRandom, refreshHud])
 
   const followCamera = useCallback(() => {
     cameraRef.current = { ...cameraRef.current, mode: 'auto' }
@@ -328,8 +373,12 @@ export function useGame() {
     setCamera,
     placeMineAt,
     launch,
-    collect,
-    buyCollect,
+    collectRandom,
+    realNow,
+    treeOpen,
+    openTree,
+    closeTree,
+    buySkill: buySkillById,
     toggleCollect,
     followCamera,
     startLevel,

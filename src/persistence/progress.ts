@@ -1,23 +1,44 @@
 import { CONFIG } from '../core/config'
+import { defaultSkills } from '../core/skills'
+import type { SkillState } from '../core/skills'
 
 export type Progress = {
   highestUnlocked: number
   coins: number
-  skills: { collect: boolean }
+  skills: SkillState
   lifetimeScore: number
 }
 
 const PROGRESS_KEY = 'maya.progress'
 const LEGACY_SAVE_KEY = 'maya.save'
-const PROGRESS_VERSION = 1
+const PROGRESS_VERSION = 2
 
 export function defaultProgress(): Progress {
-  return { highestUnlocked: 0, coins: 0, skills: { collect: false }, lifetimeScore: 0 }
+  return { highestUnlocked: 0, coins: 0, skills: defaultSkills(), lifetimeScore: 0 }
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+const isLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4
+
+function parseSkills(v: unknown): SkillState {
+  const d = defaultSkills()
+  if (!isObj(v)) return d
+  const { collect, timeBoost, redStrength, redSpeed, piercing, explosive } = v
+  if (
+    typeof collect !== 'boolean' ||
+    typeof timeBoost !== 'boolean' ||
+    typeof piercing !== 'boolean' ||
+    typeof explosive !== 'boolean' ||
+    !isLevel(redStrength) ||
+    !isLevel(redSpeed)
+  ) {
+    return d
+  }
+  return { collect, timeBoost, redStrength, redSpeed, piercing, explosive }
+}
 
 function parseProgress(raw: string): Progress | null {
   let data: unknown
@@ -26,12 +47,15 @@ function parseProgress(raw: string): Progress | null {
   } catch {
     return null
   }
-  if (!isObj(data) || data.version !== PROGRESS_VERSION) return null
+  if (!isObj(data) || (data.version !== 1 && data.version !== PROGRESS_VERSION)) return null
   const { highestUnlocked, coins, skills, lifetimeScore } = data
   if (!isCount(highestUnlocked) || highestUnlocked > CONFIG.MAX_LEVEL) return null
   if (!isCount(coins) || !isCount(lifetimeScore)) return null
-  if (!isObj(skills) || typeof skills.collect !== 'boolean') return null
-  return { highestUnlocked, coins, skills: { collect: skills.collect }, lifetimeScore }
+  if (data.version === 1) {
+    if (!isObj(skills) || typeof skills.collect !== 'boolean') return null
+    return { highestUnlocked, coins, skills: { ...defaultSkills(), collect: skills.collect }, lifetimeScore }
+  }
+  return { highestUnlocked, coins, skills: parseSkills(skills), lifetimeScore }
 }
 
 function removeLegacySave(st: Storage | undefined): void {

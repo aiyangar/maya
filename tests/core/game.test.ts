@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
-import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
+import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
+import { defaultSkills } from '../../src/core/skills'
 import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
 import { Cell } from '../../src/core/types'
@@ -39,7 +40,7 @@ describe('newGame', () => {
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(0)
-    expect(s.skills).toEqual({ collect: false })
+    expect(s.skills).toEqual(defaultSkills())
     expect(s.nextBallId).toBe(1)
     expect(s.time).toBe(0)
   })
@@ -50,16 +51,16 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const s = newGame(7, 5, { coins: 4, skills: { collect: true } })
+    const s = newGame(7, 5, { coins: 4, skills: { ...defaultSkills(), redSpeed: 2, collect: true } })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
-    expect(s.skills).toEqual({ collect: true })
+    expect(s.skills).toEqual({ ...defaultSkills(), redSpeed: 2, collect: true })
   })
 
   it('builds the chosen level board from its numerals', () => {
-    const s = newGame(7, 5, { coins: 0, skills: { collect: false } })
+    const s = newGame(7, 5, { coins: 0, skills: defaultSkills() })
     const mask = numeralMask(5, CONFIG.BOARD_SIZE)
     for (let i = 0; i < mask.length; i++) {
       expect(s.board.kind[i] === Cell.White).toBe(mask[i] === 1)
@@ -67,7 +68,7 @@ describe('newGame', () => {
   })
 
   it('copies carried skills instead of aliasing them', () => {
-    const skills = { collect: false }
+    const skills = defaultSkills()
     const s = newGame(7, 5, { coins: 0, skills })
     s.skills.collect = true
     expect(skills.collect).toBe(false)
@@ -307,6 +308,30 @@ describe('skills', () => {
     expect(s.skills.collect).toBe(true)
   })
 
+  it('buySkill deducts the cost of each level and refuses when maxed', () => {
+    const s = playing()
+    s.coins = 100
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(95)
+    expect(s.skills.redStrength).toBe(2)
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(85)
+    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.coins).toBe(65)
+    expect(s.skills.redStrength).toBe(4)
+    expect(buySkill(s, 'redStrength')).toBe(false)
+    expect(s.coins).toBe(65)
+  })
+
+  it('buySkill refuses when coins are insufficient for the next level', () => {
+    const s = playing()
+    s.skills.redSpeed = 2
+    s.coins = 9
+    expect(buySkill(s, 'redSpeed')).toBe(false)
+    expect(s.skills.redSpeed).toBe(2)
+    expect(s.coins).toBe(9)
+  })
+
   it('buySkill fails if already owned', () => {
     const s = playing()
     s.coins = 10
@@ -315,31 +340,65 @@ describe('skills', () => {
     expect(s.coins).toBe(10)
   })
 
-  it('collectBall requires the skill', () => {
+  it('collectRandomBall requires the skill', () => {
     const s = playing()
     s.balls.push(makeBall(1, 5, 5, 0, 1))
-    expect(collectBall(s, 1)).toBe(false)
+    expect(collectRandomBall(s, 100)).toBeNull()
+    expect(s.balls).toHaveLength(1)
   })
 
-  it('collectBall removes the ball, refunds the tray and enforces the cooldown', () => {
+  it('collectRandomBall refuses when there are no balls', () => {
+    const s = playing()
+    s.skills.collect = true
+    expect(collectRandomBall(s, 100)).toBeNull()
+    expect(s.collectReadyAtReal).toBe(0)
+  })
+
+  it('collectRandomBall refuses outside the playing phase', () => {
+    const s = newGame(1)
+    s.skills.collect = true
+    s.balls.push(makeBall(1, 5, 5, 0, 1))
+    expect(collectRandomBall(s, 100)).toBeNull()
+  })
+
+  it('collectRandomBall removes exactly one ball, adds one to the tray and starts the cooldown', () => {
     const s = playing()
     s.skills.collect = true
     s.tray = 0
-    s.time = 100
     s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1), makeBall(3, 5, 7, 0, 1))
-    expect(collectBall(s, 1)).toBe(true)
+    const id = collectRandomBall(s, 100)
+    expect([1, 2, 3]).toContain(id)
+    expect(s.balls).toHaveLength(2)
+    expect(s.balls.map((b) => b.id)).not.toContain(id)
     expect(s.tray).toBe(1)
-    expect(s.balls.map((b) => b.id)).toEqual([2, 3])
-    expect(s.collectReadyAt).toBe(100 + CONFIG.COLLECT_COOLDOWN_S)
-    s.time = 129
-    expect(collectBall(s, 2)).toBe(false)
-    s.time = 130
-    expect(collectBall(s, 2)).toBe(true)
+    expect(s.collectReadyAtReal).toBe(100 + CONFIG.COLLECT_COOLDOWN_S)
   })
 
-  it('collectBall fails for an unknown ball', () => {
+  it('collectRandomBall enforces the cooldown on the supplied real clock', () => {
     const s = playing()
     s.skills.collect = true
-    expect(collectBall(s, 99)).toBe(false)
+    s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1))
+    expect(collectRandomBall(s, 100)).not.toBeNull()
+    expect(collectRandomBall(s, 100 + CONFIG.COLLECT_COOLDOWN_S - 0.5)).toBeNull()
+    expect(collectRandomBall(s, 100 + CONFIG.COLLECT_COOLDOWN_S)).not.toBeNull()
+  })
+
+  it('collectRandomBall cooldown is not shortened by game time advancing', () => {
+    const s = playing()
+    s.skills.collect = true
+    s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1))
+    collectRandomBall(s, 100)
+    s.time += 1000
+    expect(collectRandomBall(s, 101)).toBeNull()
+  })
+
+  it('collectRandomBall is deterministic for a given seed', () => {
+    const pick = () => {
+      const s = playing()
+      s.skills.collect = true
+      for (let i = 1; i <= 10; i++) s.balls.push(makeBall(i, 5, 5, 0, 1))
+      return collectRandomBall(s, 0)
+    }
+    expect(pick()).toBe(pick())
   })
 })
