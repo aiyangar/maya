@@ -1,0 +1,212 @@
+import { stepBalls } from '../physics/step'
+import { makeBall } from '../physics/ball'
+import type { Ball, BallKind } from '../physics/ball'
+import { idx, inBounds, isOpen, revealSilverNear } from './board'
+import { CONFIG } from './config'
+import type { GameEvent } from './events'
+import { revealCompletedGlyph } from './glyph'
+import { generateLevel } from './level'
+import { detonateMine, placeGolden } from './mine'
+import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
+import type { LevelStats } from './progress'
+import { createRng, nextInt } from './rng'
+import { buy, canBuy, defaultSkills, nextCost } from './skills'
+import type { SkillId, SkillState } from './skills'
+import type { Rng } from './rng'
+import type { Board } from './types'
+
+export type Phase = 'placingMine' | 'playing'
+
+export type GameState = {
+  level: number
+  phase: Phase
+  board: Board
+  balls: Ball[]
+  tray: number
+  nextBallId: number
+  stats: LevelStats
+  coins: number
+  skills: SkillState
+  collectReadyAtReal: number
+  time: number
+  accumulator: number
+  goldenFound: boolean
+  rng: Rng
+}
+
+const TIME_EPSILON = 1e-9
+
+export function newGame(
+  seed: number,
+  level = 0,
+  carry?: { coins: number; skills: SkillState },
+): GameState {
+  const rng = createRng(seed)
+  return {
+    level,
+    phase: 'placingMine',
+    board: generateLevel(level, rng),
+    balls: [],
+    tray: 0,
+    nextBallId: 1,
+    stats: createLevelStats(),
+    coins: carry?.coins ?? 0,
+    skills: carry ? { ...carry.skills } : defaultSkills(),
+    collectReadyAtReal: 0,
+    time: 0,
+    accumulator: 0,
+    goldenFound: false,
+    rng,
+  }
+}
+
+function pushRevealed(s: GameState, x: number, y: number, events: GameEvent[]): void {
+  for (const i of revealSilverNear(s.board, x, y, CONFIG.SILVER_REVEAL_RADIUS)) {
+    events.push({ type: 'silverRevealed', x: i % s.board.size, y: Math.floor(i / s.board.size) })
+  }
+}
+
+export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
+  if (s.phase !== 'placingMine') return []
+  const result = detonateMine(s.board, x, y, s.rng)
+  const events: GameEvent[] = [{ type: 'mine', cells: result.destroyed }]
+
+  for (const [n, i] of result.destroyed.entries()) {
+    recordDestroyed(s.stats, 'mine')
+    recordHit(s.stats, result.destroyedKinds[n])
+    pushRevealed(s, i % s.board.size, Math.floor(i / s.board.size), events)
+  }
+  s.coins += result.silverDestroyed
+  for (const i of result.revealedWhite) {
+    const cells = revealCompletedGlyph(s.board, i % s.board.size, Math.floor(i / s.board.size))
+    if (cells.length > 0) events.push({ type: 'glyphRevealed', cells })
+  }
+
+  const exclude = new Set<number>(result.destroyed)
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (inBounds(s.board, x + dx, y + dy)) exclude.add(idx(s.board, x + dx, y + dy))
+    }
+  }
+  placeGolden(s.board, s.rng, exclude)
+
+  s.tray = 1
+  s.phase = 'playing'
+  return events
+}
+
+function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
+  if (kind === 'red') {
+    return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength)
+  }
+  if (!s.skills[kind]) return null
+  const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.EXPLOSIVE_DAMAGE
+  return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED, damage, kind)
+}
+
+export function launchBall(s: GameState, x: number, y: number, angleRad: number, kind: BallKind = 'red'): boolean {
+  if (s.phase !== 'playing' || s.tray <= 0) return false
+  if (!inBounds(s.board, x, y) || !isOpen(s.board, x, y)) return false
+  const ball = ballFor(s, kind, x, y, angleRad)
+  if (ball === null) return false
+  s.balls.push(ball)
+  s.nextBallId++
+  s.tray -= 1
+  return true
+}
+
+function physicsStep(s: GameState, events: GameEvent[]): void {
+  const { collisions, edgeBounces, blasts } = stepBalls(s.balls, s.board, s.rng, CONFIG.PHYSICS_DT)
+  for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
+  for (const { x, y } of blasts) events.push({ type: 'blast', x, y })
+
+  for (const { cx: x, cy: y, result } of collisions) {
+    const { outcome, colourBefore, colourAfter } = result
+    if (outcome === 'white') {
+      events.push({ type: 'white', x, y })
+      if (result.firstReveal) {
+        const cells = revealCompletedGlyph(s.board, x, y)
+        if (cells.length > 0) events.push({ type: 'glyphRevealed', cells })
+      }
+      continue
+    }
+    if (outcome === 'goldenRevealed') {
+      events.push({ type: 'goldenRevealed', x, y })
+      continue
+    }
+    if (outcome === 'silverRevealed') {
+      events.push({ type: 'silverRevealed', x, y })
+      continue
+    }
+    if (outcome === 'hit' || outcome === 'drop') {
+      if (outcome === 'hit') recordHit(s.stats, colourBefore)
+      else recordDrop(s.stats, colourBefore, colourAfter)
+      events.push({ type: outcome, x, y, colour: colourBefore })
+      continue
+    }
+
+    if (outcome === 'break') {
+      recordDrop(s.stats, colourBefore, colourAfter)
+      events.push({ type: 'break', x, y, colour: colourBefore })
+    } else if (outcome === 'golden') {
+      events.push({ type: 'golden', x, y })
+      if (!s.goldenFound) {
+        s.goldenFound = true
+        events.push({ type: 'levelComplete' })
+      }
+    } else {
+      events.push({ type: 'silver', x, y })
+      s.coins += 1
+    }
+
+    const earned = recordDestroyed(s.stats, 'ball')
+    for (let k = 0; k < earned; k++) events.push({ type: 'ballEarned' })
+    s.tray += earned
+    pushRevealed(s, x, y, events)
+  }
+}
+
+export function tick(s: GameState, dtSeconds: number, maxDt: number = CONFIG.MAX_FRAME_DT): GameEvent[] {
+  if (s.phase !== 'playing') return []
+  const events: GameEvent[] = []
+  s.accumulator += Math.min(Math.max(dtSeconds, 0), maxDt)
+  while (s.accumulator >= CONFIG.PHYSICS_DT - TIME_EPSILON) {
+    const before = events.length
+    physicsStep(s, events)
+    s.time += CONFIG.PHYSICS_DT
+    s.accumulator -= CONFIG.PHYSICS_DT
+    // The ceremony must predict the golden break from the next frame, so a reveal ends this one.
+    if (events.slice(before).some((e) => e.type === 'goldenRevealed')) {
+      s.accumulator = 0
+      break
+    }
+  }
+  return events
+}
+
+export function buySkill(s: GameState, id: SkillId): boolean {
+  if (!canBuy(s.skills, id, s.coins)) return false
+  s.coins -= nextCost(s.skills, id)!
+  s.skills = buy(s.skills, id)
+  if (id === 'redStrength') {
+    for (const b of s.balls) if (b.kind === 'red') b.damage = s.skills.redStrength
+  } else if (id === 'redSpeed') {
+    const target = CONFIG.BALL_SPEED * s.skills.redSpeed
+    for (const b of s.balls) {
+      const mag = Math.hypot(b.vx, b.vy)
+      if (b.kind !== 'red' || mag === 0) continue
+      b.vx *= target / mag
+      b.vy *= target / mag
+    }
+  }
+  return true
+}
+
+export function collectRandomBall(s: GameState, nowReal: number): number | null {
+  if (s.phase !== 'playing' || !s.skills.collect || nowReal < s.collectReadyAtReal) return null
+  if (s.balls.length === 0) return null
+  const [ball] = s.balls.splice(nextInt(s.rng, s.balls.length), 1)
+  s.tray += 1
+  s.collectReadyAtReal = nowReal + CONFIG.COLLECT_COOLDOWN_S
+  return ball.id
+}
