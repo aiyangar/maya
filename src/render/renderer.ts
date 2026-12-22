@@ -59,7 +59,7 @@ function cellColour(kind: number, revealed: boolean, t: number, x: number, y: nu
     ]
   }
   if (kind === Cell.Silver) {
-    const shimmer = 0.08 * Math.sin(t * 2.5 + (x + y) * 0.6)
+    const shimmer = 0.15 * Math.sin(t * 2.5 + (x + y) * 0.6)
     return [
       Math.min(255, SILVER[0] * (1 + shimmer)),
       Math.min(255, SILVER[1] * (1 + shimmer)),
@@ -213,9 +213,9 @@ function drawSilverHalos(ctx: CanvasRenderingContext2D, t: number): void {
     const cx = silverCells[i] + 0.5
     const cy = silverCells[i + 1] + 0.5
     const phase = (silverCells[i] + silverCells[i + 1]) * 0.6
-    const radius = 0.9 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2.5 + phase))
+    const radius = 1.1 + 0.6 * (0.5 + 0.5 * Math.sin(t * 2.5 + phase))
     const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
-    halo.addColorStop(0, 'rgba(220, 230, 245, 0.55)')
+    halo.addColorStop(0, 'rgba(220, 230, 245, 0.75)')
     halo.addColorStop(1, 'rgba(220, 230, 245, 0)')
     ctx.fillStyle = halo
     ctx.beginPath()
