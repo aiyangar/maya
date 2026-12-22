@@ -54,15 +54,15 @@
 - Consumes `GameState`, `stepBalls`, `Cell`, `CONFIG`.
 - Produces `type GoldenImpact = { ballId: number; x: number; y: number; stepsAhead: number }`, `findRevealedGolden(board: Board): { x: number; y: number } | null`, `predictGoldenImpact(s: GameState, maxSteps: number): GoldenImpact | null` — clones board arrays, balls (object copies) and rng, steps `PHYSICS_DT` up to `maxSteps`, returns the first collision whose outcome is `'golden'`; never mutates `s`.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Revealed golden 5 cells right of a ball moving +x: returns that ball id, the golden cell, `stepsAhead` within ±1 of the step at which real `tick`-driven play emits `golden` (run a copy with `tick` in `PHYSICS_DT` slices and count).
   - Unrevealed golden in the same geometry → null (the hit would only reveal).
   - Ball moving away / beyond horizon → null.
   - `s` deep-equal before and after (no mutation, incl. rng state).
   - Two balls heading to the golden → returns the earlier one; after the real break, the later ball's arrival hits an Empty cell without errors (run `tick` past both arrivals).
   - `findRevealedGolden`: null when unrevealed or none, coords when revealed.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): predict golden impact by simulating a cloned state`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): predict golden impact by simulating a cloned state`.
 
 ### Task 3: Ceremony state machine
 
