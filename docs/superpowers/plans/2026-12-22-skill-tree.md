@@ -36,10 +36,10 @@
 ### Task 0: Silver glow (`update/silver-glow`, from develop)
 
 **Files:** Modify `src/render/renderer.ts`.
-- [ ] **Step 1:** Draw a soft silver halo around every revealed silver cell (same technique as the golden halo but smaller and cooler: radius 0.9–1.3 cells pulsing with t, `rgba(220,230,245,0.55)` → transparent, `'lighter'` composite restored). Iterate silver cells efficiently (scan only once per frame; ~40 cells).
-- [ ] **Step 2:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS.
-- [ ] **Step 3:** Controller browser check (screenshot with a revealed silver).
-- [ ] **Step 4: Commit** `update(render): glow on revealed silver pixels`.
+- [x] **Step 1:** Draw a soft silver halo around every revealed silver cell (same technique as the golden halo but smaller and cooler: radius 0.9–1.3 cells pulsing with t, `rgba(220,230,245,0.55)` → transparent, `'lighter'` composite restored). Iterate silver cells efficiently (scan only once per frame; ~40 cells).
+- [x] **Step 2:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS.
+- [x] **Step 3:** Controller browser check (screenshot with a revealed silver).
+- [x] **Step 4: Commit** `update(render): glow on revealed silver pixels`.
 
 ### Task 1: Skill catalogue (`feature/skill-tree`)
 
@@ -125,7 +125,7 @@
 **Files:** Modify `src/physics/step.ts`, `src/core/skills.ts` (deliver explosive), `src/render/renderer.ts` (orange pulsing ball + small blast ring on contact via a collision-driven fx), `src/core/game.ts` if needed; tests.
 - [x] **Step 1: Failing tests:** contact on a revealed red surrounded by 8 revealed reds → all 9 destroyed, 9 collisions reported, ball bounced; hidden neighbours only revealed; off-board neighbours skipped at a corner and white neighbours revealed only, no throw (Review Focus 2); revealed golden neighbour breaks and `predictGoldenImpact` sees it; revealed silver neighbour pays a coin in game.
 - [x] **Step 2–4:** RED → implement → GREEN.
-- [ ] **Step 5:** Verify suite + controller browser check. **Step 6: Commit** `feat: explosive ball`.
+- [x] **Step 5:** Verify suite + controller browser check. **Step 6: Commit** `feat: explosive ball`.
 
 ### Task 11: Close out
 - [ ] Per branch: whole-branch review, push, PR (stacked bases). No merge without user confirmation.
