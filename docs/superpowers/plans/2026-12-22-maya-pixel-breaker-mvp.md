@@ -68,7 +68,7 @@
   - `type HitResult = { outcome: HitOutcome; colourBefore: number; firstReveal: boolean }`
 - Produces in `board.ts`: `createBoard(size: number): Board`, `idx(board, x, y): number`, `inBounds(board, x, y): boolean`, `isOpen(board, x, y): boolean` (kind Empty), `hitsToDrop(colour: number): number` (=2n−1), `applyHit(board, x, y, damage: number): HitResult`, `destroyCell(board, x, y): void`, `revealSilverNear(board, x, y, radius: number): number[]` (returns indices newly revealed).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `hitsToDrop(1..7)` = `[1,3,5,7,9,11,13]`.
   - Violet cell: exactly 49 `applyHit(...,1)` calls until kind is Empty; the last outcome is `'break'` and exactly 6 outcomes are `'drop'`.
   - Green cell: after 7 hits kind becomes Yellow and `hits` resets to 0.
@@ -77,10 +77,10 @@
   - Golden and Silver: one hit → outcome `'golden'` / `'silver'`, cell Empty.
   - Damage 3 on an orange cell (3 hits) → one call drops it to Red.
   - `revealSilverNear`: silver at distance 10 revealed, at distance 10.05 (e.g. dx=10, dy=1) not; already-revealed silver not returned again.
-- [ ] **Step 2: Run** `pnpm test tests/core/board.test.ts` → FAIL.
-- [ ] **Step 3: Implement** `board.ts`. Excess damage beyond a drop does not carry over to the next colour (keeps n² total at damage 1; simplest rule for higher damage).
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): board model with colour drop hit rules`.
+- [x] **Step 2: Run** `pnpm test tests/core/board.test.ts` → FAIL.
+- [x] **Step 3: Implement** `board.ts`. Excess damage beyond a drop does not carry over to the next colour (keeps n² total at damage 1; simplest rule for higher damage).
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): board model with colour drop hit rules`.
 
 ### Task 2: Maya numeral glyphs
 
