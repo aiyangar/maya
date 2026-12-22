@@ -24,7 +24,7 @@ export function isOpen(board: Board, x: number, y: number): boolean {
 }
 
 export function hitsToDrop(colour: number): number {
-  return 2 * colour - 1
+  return colour + 1
 }
 
 export function applyHit(board: Board, x: number, y: number, damage: number): HitResult {
@@ -38,6 +38,9 @@ export function applyHit(board: Board, x: number, y: number, damage: number): Hi
   if (colourBefore === Cell.White) return { outcome: 'white', colourBefore, firstReveal }
   if (colourBefore === Cell.Golden && firstReveal) {
     return { outcome: 'goldenRevealed', colourBefore, firstReveal }
+  }
+  if (colourBefore === Cell.Silver && firstReveal) {
+    return { outcome: 'silverRevealed', colourBefore, firstReveal }
   }
   if (colourBefore === Cell.Silver || colourBefore === Cell.Golden) {
     board.kind[i] = Cell.Empty

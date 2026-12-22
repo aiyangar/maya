@@ -35,9 +35,9 @@
 
 **Interfaces:** `hitsToDrop(colour) = colour + 1`. `HitOutcome` adds `'silverRevealed'`; `physicsStep` maps it to the existing `{ type: 'silverRevealed', x, y }` event (no destroy bookkeeping).
 
-- [ ] **Step 1: Failing tests:** `hitsToDrop(1..7)` = `[2,3,4,5,6,7,8]`; violet: exactly 35 hits to Empty with 6 `'drop'` and last `'break'`; red: 2 hits (first `'hit'` with `firstReveal` true, second `'break'`); green after 5 hits → yellow, hits reset; hidden silver: first hit `'silverRevealed'` (kind stays Silver, revealed 1), second `'silver'` (Empty); revealed (proximity) silver: one hit `'silver'`; game: hidden silver first ball hit emits `silverRevealed` and no coin, second emits `silver` and +1 coin.
-- [ ] **Step 2: Run** `pnpm test` → new expectations FAIL. **Step 3: Implement.** Update any other test that hard-codes 2n−1 counts. **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
-- [ ] **Step 5: Commit** `update(core): n+1 hits per colour stage, reveal-first silver`.
+- [x] **Step 1: Failing tests:** `hitsToDrop(1..7)` = `[2,3,4,5,6,7,8]`; violet: exactly 35 hits to Empty with 6 `'drop'` and last `'break'`; red: 2 hits (first `'hit'` with `firstReveal` true, second `'break'`); green after 5 hits → yellow, hits reset; hidden silver: first hit `'silverRevealed'` (kind stays Silver, revealed 1), second `'silver'` (Empty); revealed (proximity) silver: one hit `'silver'`; game: hidden silver first ball hit emits `silverRevealed` and no coin, second emits `silver` and +1 coin.
+- [x] **Step 2: Run** `pnpm test` → new expectations FAIL. **Step 3: Implement.** Update any other test that hard-codes 2n−1 counts. **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
+- [x] **Step 5: Commit** `update(core): n+1 hits per colour stage, reveal-first silver`.
 
 ### Task 2: Points per hit (`update/hit-rules`)
 

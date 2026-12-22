@@ -72,7 +72,7 @@ describe('stepBalls', () => {
     expect(edgeBounces).toBeGreaterThan(0)
   })
 
-  it('hits a red cell once, breaks it and reflects', () => {
+  it('hits a red cell, reflects, then breaks it on the second hit', () => {
     const board = createBoard(CONFIG.BOARD_SIZE)
     setCell(board, 55, 50, Cell.Red)
     const rng = createRng(1)
@@ -83,6 +83,15 @@ describe('stepBalls', () => {
     expect(collisions[0].ballId).toBe(7)
     expect(collisions[0].cx).toBe(55)
     expect(collisions[0].cy).toBe(50)
+    expect(collisions[0].result.outcome).toBe('hit')
+    expect(ball.vx).toBeLessThan(0)
+    ball.x = 50.5
+    ball.y = 50.5
+    ball.vx = CONFIG.BALL_SPEED
+    ball.vy = 0
+    collisions.length = 0
+    for (let i = 0; i < 40; i++) collisions.push(...stepBalls([ball], board, rng, DT).collisions)
+    expect(collisions).toHaveLength(1)
     expect(collisions[0].result.outcome).toBe('break')
     expect(board.kind[idx(board, 55, 50)]).toBe(Cell.Empty)
     expect(ball.vx).toBeLessThan(0)

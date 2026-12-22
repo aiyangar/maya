@@ -167,10 +167,14 @@ describe('tick', () => {
     expect(s.stats.score).toBe(0)
   })
 
-  it('breaking silver awards a coin', () => {
+  it('hidden silver needs a reveal hit first, then a second hit awards a coin', () => {
     const s = playing()
     aimAt(s, Cell.Silver)
     const events = runUntil(s, () => s.coins > 0)
+    const revealAt = events.findIndex((e) => e.type === 'silverRevealed')
+    const breakAt = events.findIndex((e) => e.type === 'silver')
+    expect(revealAt).toBeGreaterThanOrEqual(0)
+    expect(breakAt).toBeGreaterThan(revealAt)
     expect(s.coins).toBe(1)
     expect(events.some((e) => e.type === 'silver')).toBe(true)
   })
