@@ -291,6 +291,22 @@ describe('tick', () => {
     expect(s.stats.score).toBe(0)
   })
 
+  it('emits glyphRevealed with the interior when a ball reveals the last perimeter cell', () => {
+    const s = playing()
+    for (let y = 9; y <= 11; y++) for (let x = 12; x <= 14; x++) setCell(s, x, y, Cell.White)
+    for (let y = 9; y <= 11; y++) {
+      for (let x = 12; x <= 14; x++) {
+        if (x !== 12 || y !== 10) s.board.revealed[idx(s.board, x, y)] = 1
+      }
+    }
+    s.board.revealed[idx(s.board, 13, 10)] = 0
+    s.balls.push(makeBall(s.nextBallId++, 10, 10, 0, CONFIG.BALL_SPEED))
+    const events = runUntil(s, () => false)
+    const glyph = events.filter((e) => e.type === 'glyphRevealed')
+    expect(glyph).toEqual([{ type: 'glyphRevealed', cells: [idx(s.board, 13, 10)] }])
+    expect(s.board.revealed[idx(s.board, 13, 10)]).toBe(1)
+  })
+
   it('hidden silver needs a reveal hit first, then a second hit awards a coin', () => {
     const s = playing()
     aimAt(s, Cell.Silver)

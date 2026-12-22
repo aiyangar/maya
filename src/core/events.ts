@@ -6,3 +6,4 @@ export type GameEvent =
   | { type: 'levelComplete' }
   | { type: 'mine'; cells: number[] }
   | { type: 'blast'; x: number; y: number }
+  | { type: 'glyphRevealed'; cells: number[] }
