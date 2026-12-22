@@ -1,4 +1,4 @@
-import { idx } from '../core/board'
+import { applyHit, idx } from '../core/board'
 import { CONFIG } from '../core/config'
 import { nextFloat } from '../core/rng'
 import type { Rng } from '../core/rng'
@@ -147,6 +147,45 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
   return edgeBounces
 }
 
+// Ties keep row-major order because Array.prototype.sort is stable.
+function boltTargets(board: Board, x: number, y: number, radius: number): number[] {
+  const found: { i: number; d2: number }[] = []
+  const r2 = radius * radius
+  const x0 = Math.max(0, Math.floor(x - 0.5 - radius))
+  const x1 = Math.min(board.size - 1, Math.ceil(x - 0.5 + radius))
+  const y0 = Math.max(0, Math.floor(y - 0.5 - radius))
+  const y1 = Math.min(board.size - 1, Math.ceil(y - 0.5 + radius))
+  for (let cy = y0; cy <= y1; cy++) {
+    for (let cx = x0; cx <= x1; cx++) {
+      const i = idx(board, cx, cy)
+      const kind = board.kind[i]
+      if (kind === Cell.Empty || kind === Cell.White) continue
+      const d2 = (cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2
+      if (d2 <= r2) found.push({ i, d2 })
+    }
+  }
+  return found.sort((a, b) => a.d2 - b.d2).map((f) => f.i)
+}
+
+function fireBolts(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Collision[]): void {
+  ball.boltTimer += dt
+  while (ball.boltTimer >= CONFIG.LIGHTNING_ROLL_S) {
+    ball.boltTimer -= CONFIG.LIGHTNING_ROLL_S
+    if (boltTargets(board, ball.x, ball.y, CONFIG.LIGHTNING_FRONTIER).length === 0) continue
+    if (nextFloat(rng) >= CONFIG.LIGHTNING_CHANCE) continue
+    const bolt = { fromX: ball.x, fromY: ball.y }
+    // A bolt may reveal the golden but never breaks it.
+    const targets = boltTargets(board, ball.x, ball.y, CONFIG.LIGHTNING_RANGE).filter(
+      (i) => board.kind[i] !== Cell.Golden || board.revealed[i] === 0,
+    )
+    for (const i of targets.slice(0, ball.boltCount)) {
+      const cx = i % board.size
+      const cy = Math.floor(i / board.size)
+      collisions.push({ ballId: ball.id, quiet: false, cx, cy, result: applyHit(board, cx, cy, ball.boltDamage), bolt })
+    }
+  }
+}
+
 export function stepBalls(
   balls: Ball[],
   board: Board,
@@ -156,6 +195,9 @@ export function stepBalls(
   const collisions: Collision[] = []
   const blasts: Blast[] = []
   let edgeBounces = 0
-  for (const ball of balls) edgeBounces += stepBall(ball, board, rng, dt, collisions, blasts)
+  for (const ball of balls) {
+    edgeBounces += stepBall(ball, board, rng, dt, collisions, blasts)
+    if (ball.kind === 'lightning') fireBolts(ball, board, rng, dt, collisions)
+  }
   return { collisions, edgeBounces, blasts }
 }

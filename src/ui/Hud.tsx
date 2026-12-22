@@ -36,6 +36,7 @@ const KIND_DOT: Record<BallKind, string> = {
   explosive: 'bg-[#ffb347]',
   rook: 'bg-[#2fd4c4]',
   seer: 'bg-[#b48cff]',
+  lightning: 'bg-[#ffe14d]',
 }
 
 function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: BallKind): void }) {
@@ -44,6 +45,7 @@ function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: Bal
   if (hud.explosiveOwned) kinds.push({ kind: 'explosive', label: 'Explosiva' })
   if (hud.rookOwned) kinds.push({ kind: 'rook', label: 'Torre' })
   if (hud.seerOwned) kinds.push({ kind: 'seer', label: 'Vidente' })
+  if (hud.lightningOwned) kinds.push({ kind: 'lightning', label: 'Rayo' })
   if (kinds.length < 2) return null
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">

@@ -38,6 +38,7 @@ export type HudSnapshot = {
   explosiveOwned: boolean
   rookOwned: boolean
   seerOwned: boolean
+  lightningOwned: boolean
   ballKind: BallKind
   boostActive: number
   boostCooldown: number
@@ -86,6 +87,7 @@ function takeSnapshot(
     explosiveOwned: s.skills.explosive,
     rookOwned: s.skills.rook,
     seerOwned: s.skills.seer,
+    lightningOwned: s.skills.lightning,
     ballKind,
     boostActive: Math.ceil(Math.max(0, boost.activeUntil - nowReal)),
     boostCooldown: Math.ceil(Math.max(0, boost.readyAt - nowReal)),
@@ -104,6 +106,7 @@ function availableKind(s: GameState, kind: BallKind): BallKind {
   if (kind === 'explosive' && !s.skills.explosive) return 'red'
   if (kind === 'rook' && !s.skills.rook) return 'red'
   if (kind === 'seer' && !s.skills.seer) return 'red'
+  if (kind === 'lightning' && !s.skills.lightning) return 'red'
   return kind
 }
 
@@ -130,7 +133,7 @@ export function useGame() {
   const armedRef = useRef(false)
   const boostRef = useRef<Boost>(createBoost())
   const ballKindRef = useRef<BallKind>('red')
-  const { ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
+  const { ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, boltsRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
     takeSnapshot(initial, initialProgress.lifetimeScore, false, false, createBoost(), false, wallClock(), 'red'),
@@ -213,7 +216,7 @@ export function useGame() {
       last = now
       const s = stateRef.current
       if (treeOpenRef.current) {
-        drawFrame(ctx, s, cameraRef.current, null, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current, sights: sightsRef.current })
+        drawFrame(ctx, s, cameraRef.current, null, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current, sights: sightsRef.current, bolts: boltsRef.current })
         return
       }
       const startPhase = ceremonyRef.current.phase
@@ -242,7 +245,7 @@ export function useGame() {
         if (isLocked()) aimRef.current = null
         refreshHud()
       }
-      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current, sights: sightsRef.current })
+      drawFrame(ctx, s, cameraRef.current, aimRef.current, now / 1000, { burst: burstRef.current, flash: flashRef.current, blasts: blastsRef.current, sights: sightsRef.current, bolts: boltsRef.current })
 
       sinceSnapshot += dt
       if (sinceSnapshot >= SNAPSHOT_INTERVAL_S) {
@@ -252,7 +255,7 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, synth, realNow])
+  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, boltsRef, synth, realNow])
 
   useEffect(() => {
     const onVisibility = () => {

@@ -53,6 +53,9 @@ describe('skill catalogue', () => {
         'seer',
         'speed:seer',
         'sight:seer',
+        'lightning',
+        'speed:lightning',
+        'bolts:lightning',
       ].sort(),
     )
     for (const n of SKILL_NODES) {
@@ -101,14 +104,16 @@ describe('defaultSkills / nodeLevel / maxLevel', () => {
       explosive: false,
       rook: false,
       seer: false,
-      speed: { red: 0, piercing: 0, explosive: 0, rook: 0, seer: 0 },
+      lightning: false,
+      speed: { red: 0, piercing: 0, explosive: 0, rook: 0, seer: 0, lightning: 0 },
       strength: { red: 0, piercing: 0, explosive: 0, rook: 0 },
       sight: { seer: 0 },
+      bolts: { lightning: 0 },
     })
   })
 
   it('reports booleans as 0/1 and tracks as their level', () => {
-    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1, rook: 0, seer: 0 } })
+    const s = withLevels({ collect: true, speed: { red: 3, piercing: 0, explosive: 1, rook: 0, seer: 0, lightning: 0 } })
     expect(nodeLevel(s, 'collect')).toBe(1)
     expect(nodeLevel(s, 'timeBoost')).toBe(0)
     expect(nodeLevel(s, 'speed:red')).toBe(3)
@@ -181,7 +186,7 @@ describe('canBuy', () => {
   })
 
   it('is false when maxed or owned', () => {
-    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0, rook: 0, seer: 0 } }), 'speed:red', 999)).toBe(false)
+    expect(canBuy(withLevels({ speed: { red: 4, piercing: 0, explosive: 0, rook: 0, seer: 0, lightning: 0 } }), 'speed:red', 999)).toBe(false)
     expect(canBuy(withLevels({ collect: true }), 'collect', 999)).toBe(false)
   })
 

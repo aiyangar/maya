@@ -41,6 +41,7 @@ export function applyHit(board: Board, x: number, y: number, quarters: number): 
   if (colourBefore === Cell.Silver && firstReveal) {
     return { outcome: 'silverRevealed', colourBefore, colourAfter: colourBefore, firstReveal }
   }
+  if (quarters === 0) return { outcome: 'hit', colourBefore, colourAfter: colourBefore, firstReveal }
   if (colourBefore === Cell.Silver || colourBefore === Cell.Golden) {
     board.kind[i] = Cell.Empty
     board.hits[i] = 0
