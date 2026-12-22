@@ -51,9 +51,9 @@
 - `type SkillEntry = { id: SkillId; branch: 'general' | 'red' | 'piercing' | 'explosive'; name: string; description: string; costs: number[] }` (one cost per purchasable level; boolean skills have one)
 - `SKILLS: readonly SkillEntry[]`, `defaultSkills(): SkillState`, `skillLevel(s: SkillState, id): number` (booleans 0/1; red levels 1..4 map to purchased count level−1), `nextCost(s, id): number | null`, `canBuy(s, id, coins): boolean`, `buy(s, id): SkillState` (pure).
 - `deliveredSkills: ReadonlySet<SkillId>` (the tree shows only these; this task: `collect`).
-- [ ] **Step 1: Failing tests:** costs exactly per Global Constraints; `nextCost` for redStrength 1→5, 2→10, 3→20, 4→null; `canBuy` false without coins or when maxed; `buy` increments / sets true and is pure.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (names/descriptions in Spanish). **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): data-driven skill catalogue`.
+- [x] **Step 1: Failing tests:** costs exactly per Global Constraints; `nextCost` for redStrength 1→5, 2→10, 3→20, 4→null; `canBuy` false without coins or when maxed; `buy` increments / sets true and is pure.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (names/descriptions in Spanish). **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): data-driven skill catalogue`.
 
 ### Task 2: Skills in state and progress v2 (`feature/skill-tree`)
 
