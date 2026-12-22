@@ -101,9 +101,9 @@
 **Interfaces:**
 - `drawFrame(ctx, s, cam, aim, t, fx?: { burst: { x: number; y: number; age: number } | null })`.
 - Produces pure `edgeIndicator(target: {x: number; y: number}, cam: Camera, viewW: number, viewH: number, margin: number): { x: number; y: number; angle: number } | null` (screen point clamped to the inset rectangle when the target cell centre is off-screen; null when visible).
-- [ ] **Step 1: Failing tests** for `edgeIndicator`: on-screen → null; target far right → x = viewW − margin, angle ≈ 0; far up-left → clamped to corner region, angle ≈ −3π/4 (±0.1).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement:** revealed golden halo (radial gradient, radius pulsing 1.2–2 cells with t, additive `lighter` composite); burst when `fx.burst` (expanding golden ring + 12 radial sparks over 1.5 s age, fading); edge arrow (small golden chevron) via `edgeIndicator` with margin 24 px × DPR-agnostic; balls drawn at `x + vx * s.accumulator`, `y + vy * s.accumulator`.
-- [ ] **Step 4: Run** → PASS. **Step 5: Commit** `feat(render): golden halo, burst, edge indicator and smooth slow motion`.
+- [x] **Step 1: Failing tests** for `edgeIndicator`: on-screen → null; target far right → x = viewW − margin, angle ≈ 0; far up-left → clamped to corner region, angle ≈ −3π/4 (±0.1).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement:** revealed golden halo (radial gradient, radius pulsing 1.2–2 cells with t, additive `lighter` composite); burst when `fx.burst` (expanding golden ring + 12 radial sparks over 1.5 s age, fading); edge arrow (small golden chevron) via `edgeIndicator` with margin 24 px × DPR-agnostic; balls drawn at `x + vx * s.accumulator`, `y + vy * s.accumulator`.
+- [x] **Step 4: Run** → PASS. **Step 5: Commit** `feat(render): golden halo, burst, edge indicator and smooth slow motion`.
 
 ### Task 6: Integration
 

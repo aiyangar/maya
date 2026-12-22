@@ -1,10 +1,14 @@
 import { CONFIG } from '../core/config'
 import type { GameState } from '../core/game'
 import { Cell } from '../core/types'
+import { findRevealedGolden } from '../core/predict'
 import type { Camera } from './camera'
+import { edgeIndicator } from './indicator'
 
 type Aim = { x: number; y: number; angle: number }
 type Rgb = readonly [number, number, number]
+type Burst = { x: number; y: number; age: number }
+type Fx = { burst: Burst | null }
 
 const FOG: Rgb = [0, 0, 0]
 const OPEN_SPACE: Rgb = [0x1b, 0x26, 0x22]
@@ -23,6 +27,8 @@ const RAINBOW: Record<number, Rgb> = {
 
 const BALL_RADIUS = 0.35
 const GRID_MIN_ZOOM = 12
+const BURST_DURATION = 1.5
+const BURST_SPARKS = 12
 
 let offscreen: HTMLCanvasElement | null = null
 let offscreenCtx: CanvasRenderingContext2D | null = null
@@ -42,7 +48,14 @@ function cellColour(kind: number, revealed: boolean, t: number, x: number, y: nu
   if (kind === Cell.Empty) return OPEN_SPACE
   if (!revealed) return FOG
   if (kind === Cell.White) return WHITE
-  if (kind === Cell.Golden) return GOLDEN
+  if (kind === Cell.Golden) {
+    const lift = 0.5 + 0.5 * Math.sin(t * 3)
+    return [
+      GOLDEN[0] + (255 - GOLDEN[0]) * lift * 0.6,
+      GOLDEN[1] + (255 - GOLDEN[1]) * lift * 0.6,
+      GOLDEN[2] + (255 - GOLDEN[2]) * lift * 0.6,
+    ]
+  }
   if (kind === Cell.Silver) {
     const shimmer = 0.08 * Math.sin(t * 2.5 + (x + y) * 0.6)
     return [
@@ -80,6 +93,7 @@ export function drawFrame(
   cam: Camera,
   aim: Aim | null,
   t: number,
+  fx?: Fx,
 ): void {
   const viewW = ctx.canvas.width
   const viewH = ctx.canvas.height
@@ -108,10 +122,15 @@ export function drawFrame(
   ctx.lineWidth = 2 / cam.zoom
   ctx.strokeRect(0, 0, size, size)
 
+  const golden = findRevealedGolden(s.board)
+  if (golden) drawHalo(ctx, golden, t)
+
   if (aim) drawAim(ctx, aim, cam.zoom)
   drawBalls(ctx, s)
+  if (fx?.burst) drawBurst(ctx, fx.burst)
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
+  if (golden) drawEdgeArrow(ctx, golden, cam, viewW, viewH, t)
 }
 
 function drawGrid(
@@ -155,13 +174,82 @@ function drawAim(ctx: CanvasRenderingContext2D, aim: Aim, zoom: number): void {
 
 function drawBalls(ctx: CanvasRenderingContext2D, s: GameState): void {
   for (const ball of s.balls) {
-    const glow = ctx.createRadialGradient(ball.x, ball.y, 0, ball.x, ball.y, BALL_RADIUS)
+    const bx = ball.x + ball.vx * s.accumulator
+    const by = ball.y + ball.vy * s.accumulator
+    const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
     glow.addColorStop(0, 'rgba(255, 255, 255, 1)')
     glow.addColorStop(0.6, 'rgba(255, 255, 255, 0.9)')
     glow.addColorStop(1, 'rgba(255, 255, 255, 0.35)')
     ctx.fillStyle = glow
     ctx.beginPath()
-    ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2)
+    ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2)
     ctx.fill()
   }
+}
+
+function drawHalo(ctx: CanvasRenderingContext2D, golden: { x: number; y: number }, t: number): void {
+  const cx = golden.x + 0.5
+  const cy = golden.y + 0.5
+  const radius = 1.2 + 0.8 * (0.5 + 0.5 * Math.sin(t * 3))
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+  halo.addColorStop(0, 'rgba(245, 197, 66, 0.85)')
+  halo.addColorStop(1, 'rgba(245, 197, 66, 0)')
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = halo
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawBurst(ctx: CanvasRenderingContext2D, burst: Burst): void {
+  if (burst.age >= BURST_DURATION || burst.age < 0) return
+  const alpha = 1 - burst.age / BURST_DURATION
+  const cx = burst.x + 0.5
+  const cy = burst.y + 0.5
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.strokeStyle = `rgba(245, 197, 66, ${alpha})`
+  ctx.lineWidth = 0.3 * alpha + 0.02
+  ctx.beginPath()
+  ctx.arc(cx, cy, 0.5 + burst.age * 6, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 0.12
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (let i = 0; i < BURST_SPARKS; i++) {
+    const a = (i / BURST_SPARKS) * Math.PI * 2
+    const start = burst.age * 8
+    ctx.moveTo(cx + Math.cos(a) * start, cy + Math.sin(a) * start)
+    ctx.lineTo(cx + Math.cos(a) * (start + 0.6), cy + Math.sin(a) * (start + 0.6))
+  }
+  ctx.stroke()
+  ctx.lineCap = 'butt'
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawEdgeArrow(
+  ctx: CanvasRenderingContext2D,
+  golden: { x: number; y: number },
+  cam: Camera,
+  viewW: number,
+  viewH: number,
+  t: number,
+): void {
+  const scale = Math.max(1, viewW / 1200)
+  const hit = edgeIndicator({ x: golden.x + 0.5, y: golden.y + 0.5 }, cam, viewW, viewH, 24 * scale)
+  if (!hit) return
+  const size = 14 * scale * (1 + 0.15 * Math.sin(t * 4))
+  ctx.save()
+  ctx.translate(hit.x, hit.y)
+  ctx.rotate(hit.angle)
+  ctx.strokeStyle = 'rgba(245, 197, 66, 0.95)'
+  ctx.lineWidth = 4 * scale
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-size * 0.6, -size)
+  ctx.lineTo(size * 0.6, 0)
+  ctx.lineTo(-size * 0.6, size)
+  ctx.stroke()
+  ctx.restore()
 }
