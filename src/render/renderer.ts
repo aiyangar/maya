@@ -34,6 +34,7 @@ const BURST_SPARKS = 12
 let offscreen: HTMLCanvasElement | null = null
 let offscreenCtx: CanvasRenderingContext2D | null = null
 let image: ImageData | null = null
+const silverCells: number[] = []
 
 function ensureOffscreen(size: number): void {
   if (offscreen && offscreenCtx && image && offscreen.width === size) return
@@ -71,14 +72,13 @@ function cellColour(kind: number, revealed: boolean, t: number, x: number, y: nu
 function paintBoard(s: GameState, t: number): void {
   const { board } = s
   const data = image!.data
+  silverCells.length = 0
   for (let i = 0; i < board.kind.length; i++) {
-    const [r, g, b] = cellColour(
-      board.kind[i],
-      board.revealed[i] === 1,
-      t,
-      i % board.size,
-      Math.floor(i / board.size),
-    )
+    const x = i % board.size
+    const y = Math.floor(i / board.size)
+    const revealed = board.revealed[i] === 1
+    if (revealed && board.kind[i] === Cell.Silver) silverCells.push(x, y)
+    const [r, g, b] = cellColour(board.kind[i], revealed, t, x, y)
     const o = i * 4
     data[o] = r
     data[o + 1] = g
@@ -125,6 +125,7 @@ export function drawFrame(
 
   const golden = findRevealedGolden(s.board)
   if (golden) drawHalo(ctx, golden, t)
+  drawSilverHalos(ctx, t)
 
   if (aim) drawAim(ctx, aim, cam.zoom)
   drawBalls(ctx, s)
@@ -202,6 +203,25 @@ function drawHalo(ctx: CanvasRenderingContext2D, golden: { x: number; y: number 
   ctx.beginPath()
   ctx.arc(cx, cy, radius, 0, Math.PI * 2)
   ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawSilverHalos(ctx: CanvasRenderingContext2D, t: number): void {
+  if (silverCells.length === 0) return
+  ctx.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < silverCells.length; i += 2) {
+    const cx = silverCells[i] + 0.5
+    const cy = silverCells[i + 1] + 0.5
+    const phase = (silverCells[i] + silverCells[i + 1]) * 0.6
+    const radius = 0.9 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2.5 + phase))
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+    halo.addColorStop(0, 'rgba(220, 230, 245, 0.55)')
+    halo.addColorStop(1, 'rgba(220, 230, 245, 0)')
+    ctx.fillStyle = halo
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.globalCompositeOperation = 'source-over'
 }
 
