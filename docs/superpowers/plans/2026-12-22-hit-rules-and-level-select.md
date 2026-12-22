@@ -65,9 +65,9 @@
 
 **Interfaces:** `newGame(seed: number, level = 0, carry?: { coins: number; skills: { collect: boolean }; lifetimeScore: number }): GameState`. `nextLevel` unchanged in behaviour (level 20 → finished).
 
-- [ ] **Step 1: Failing tests:** `newGame(7, 5, carry)` → level 5 board (white cells equal `numeralMask(5)`), phase `placingMine`, coins/skills/lifetimeScore from carry; default args equal previous behaviour; throws for level outside 0..20.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): start a game at any level with carried progress`.
+- [x] **Step 1: Failing tests:** `newGame(7, 5, carry)` → level 5 board (white cells equal `numeralMask(5)`), phase `placingMine`, coins/skills/lifetimeScore from carry; default args equal previous behaviour; throws for level outside 0..20.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): start a game at any level with carried progress`.
 
 ### Task 5: Level selector UI and wiring (`feature/level-select`)
 

@@ -34,19 +34,23 @@ export type GameState = {
 
 const TIME_EPSILON = 1e-9
 
-export function newGame(seed: number): GameState {
+export function newGame(
+  seed: number,
+  level = 0,
+  carry?: { coins: number; skills: { collect: boolean }; lifetimeScore: number },
+): GameState {
   const rng = createRng(seed)
   return {
-    level: 0,
+    level,
     phase: 'placingMine',
-    board: generateLevel(0, rng),
+    board: generateLevel(level, rng),
     balls: [],
     tray: 0,
     nextBallId: 1,
     stats: createLevelStats(),
-    lifetimeScore: 0,
-    coins: 0,
-    skills: { collect: false },
+    lifetimeScore: carry?.lifetimeScore ?? 0,
+    coins: carry?.coins ?? 0,
+    skills: { collect: carry?.skills.collect ?? false },
     collectReadyAt: 0,
     time: 0,
     accumulator: 0,

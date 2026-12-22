@@ -3,6 +3,7 @@ import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
 import { buySkill, collectBall, launchBall, newGame, nextLevel, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
+import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
 import { Cell } from '../../src/core/types'
 import { makeBall } from '../../src/physics/ball'
@@ -46,6 +47,36 @@ describe('newGame', () => {
   it('is plain serializable data', () => {
     const s = newGame(7)
     expect(() => JSON.stringify(s)).not.toThrow()
+  })
+
+  it('starts a chosen level in placingMine with carried progress', () => {
+    const s = newGame(7, 5, { coins: 4, skills: { collect: true }, lifetimeScore: 120 })
+    expect(s.level).toBe(5)
+    expect(s.phase).toBe('placingMine')
+    expect(s.tray).toBe(0)
+    expect(s.coins).toBe(4)
+    expect(s.skills).toEqual({ collect: true })
+    expect(s.lifetimeScore).toBe(120)
+  })
+
+  it('builds the chosen level board from its numerals', () => {
+    const s = newGame(7, 5, { coins: 0, skills: { collect: false }, lifetimeScore: 0 })
+    const mask = numeralMask(5, CONFIG.BOARD_SIZE)
+    for (let i = 0; i < mask.length; i++) {
+      expect(s.board.kind[i] === Cell.White).toBe(mask[i] === 1)
+    }
+  })
+
+  it('copies carried skills instead of aliasing them', () => {
+    const skills = { collect: false }
+    const s = newGame(7, 5, { coins: 0, skills, lifetimeScore: 0 })
+    s.skills.collect = true
+    expect(skills.collect).toBe(false)
+  })
+
+  it('throws for a level outside 0..MAX_LEVEL', () => {
+    expect(() => newGame(7, -1)).toThrow(RangeError)
+    expect(() => newGame(7, CONFIG.MAX_LEVEL + 1)).toThrow(RangeError)
   })
 })
 
