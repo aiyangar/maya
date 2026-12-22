@@ -110,9 +110,9 @@
 ### Task 8: Piercing physics (`feature/piercing-ball`)
 
 **Files:** Modify `src/physics/ball.ts` (`BallKind = 'red' | 'piercing' | 'explosive'`, rename `'standard'`→`'red'`, `Ball.strength`), `src/physics/step.ts`, `src/core/game.ts` (`launchBall(s, x, y, angle, kind = 'red')` refuses locked kinds), `src/core/skills.ts` (deliver piercing); tests.
-- [ ] **Step 1: Failing tests:** piercing through a row of revealed reds: breaks the first, passes through, breaks the second (strength 0) and bounces back with strength reset to 2; hidden cell → reveal + bounce, strength unchanged at 2; revealed violet → drops 2 colours then bounces; white → bounce; edge bounce resets strength; invariant: seeded random piercing launches for 2000 steps never end a step inside a non-Empty cell (Review Focus 1); launching piercing without the skill is refused.
-- [ ] **Step 2–4:** RED → implement (pass-through continues within the same step distance; still at most one *bounce* per step; keep the corner/inset rules) → GREEN.
-- [ ] **Step 5: Commit** `feat(physics): piercing ball`.
+- [x] **Step 1: Failing tests:** piercing through a row of revealed reds: breaks the first, passes through, breaks the second (strength 0) and bounces back with strength reset to 2; hidden cell → reveal + bounce, strength unchanged at 2; revealed violet → drops 2 colours then bounces; white → bounce; edge bounce resets strength; invariant: seeded random piercing launches for 2000 steps never end a step inside a non-Empty cell (Review Focus 1); launching piercing without the skill is refused.
+- [x] **Step 2–4:** RED → implement (pass-through continues within the same step distance; still at most one *bounce* per step; keep the corner/inset rules) → GREEN.
+- [x] **Step 5: Commit** `feat(physics): piercing ball`.
 
 ### Task 9: Ball type selector and piercing visuals (`feature/piercing-ball`)
 

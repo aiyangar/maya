@@ -1,4 +1,4 @@
-import { applyHit, idx } from '../core/board'
+import { idx } from '../core/board'
 import { CONFIG } from '../core/config'
 import { nextFloat } from '../core/rng'
 import type { Rng } from '../core/rng'
@@ -48,6 +48,20 @@ function countIdleBounce(ball: Ball, rng: Rng): void {
   ball.idleBounces = 0
 }
 
+// Any bounce leaves the ball strictly inside (cx, cy), so floor() never maps it into a solid cell.
+function insetInside(
+  ball: Ball,
+  crossesX: boolean,
+  crossesY: boolean,
+  bx: number,
+  by: number,
+  sx: number,
+  sy: number,
+): void {
+  if (crossesX) ball.x = bx - sx * INSET
+  if (crossesY) ball.y = by - sy * INSET
+}
+
 function findHit(
   board: Board,
   cx: number,
@@ -95,35 +109,35 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
 
     const xEdge = crossesX && outOfBounds(board, cx + sx)
     const yEdge = crossesY && outOfBounds(board, cy + sy)
-    const hit = xEdge || yEdge ? null : findHit(board, cx, cy, sx, sy, crossesX, crossesY)
-    if (!xEdge && !yEdge && hit === null) {
-      if (crossesX) cx += sx
-      if (crossesY) cy += sy
-      continue
-    }
-
-    // Any bounce leaves the ball strictly inside (cx, cy), so floor() never maps it into a solid cell.
-    if (crossesX) ball.x = bx - sx * INSET
-    if (crossesY) ball.y = by - sy * INSET
-
-    if (hit === null) {
+    if (xEdge || yEdge) {
+      insetInside(ball, crossesX, crossesY, bx, by, sx, sy)
       if (xEdge) ball.vx = -ball.vx
       if (yEdge) ball.vy = -ball.vy
+      ball.strength = ball.damage
       edgeBounces++
       countIdleBounce(ball, rng)
       continue
     }
 
-    if (hit.flipX) ball.vx = -ball.vx
-    if (hit.flipY) ball.vy = -ball.vy
-    const behavior = BEHAVIORS[ball.kind]
-    const result = applyHit(board, hit.hx, hit.hy, behavior.damage(ball))
-    const collision: Collision = { ballId: ball.id, cx: hit.hx, cy: hit.hy, result }
-    collisions.push(collision)
-    behavior.onCollision?.(ball, collision, board)
-    if (result.outcome === 'white') countIdleBounce(ball, rng)
-    else ball.idleBounces = 0
-    return edgeBounces
+    // A pass-through empties the hit cell, so the same crossing is re-checked against the updated board.
+    let hit = findHit(board, cx, cy, sx, sy, crossesX, crossesY)
+    while (hit !== null) {
+      const { result, pass } = BEHAVIORS[ball.kind].onContact(ball, board, hit.hx, hit.hy)
+      collisions.push({ ballId: ball.id, cx: hit.hx, cy: hit.hy, result })
+      if (!pass) {
+        insetInside(ball, crossesX, crossesY, bx, by, sx, sy)
+        if (hit.flipX) ball.vx = -ball.vx
+        if (hit.flipY) ball.vy = -ball.vy
+        ball.strength = ball.damage
+        if (result.outcome === 'white') countIdleBounce(ball, rng)
+        else ball.idleBounces = 0
+        return edgeBounces
+      }
+      ball.idleBounces = 0
+      hit = findHit(board, cx, cy, sx, sy, crossesX, crossesY)
+    }
+    if (crossesX) cx += sx
+    if (crossesY) cy += sy
   }
   return edgeBounces
 }

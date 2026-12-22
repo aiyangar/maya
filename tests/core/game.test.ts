@@ -151,6 +151,39 @@ describe('launchBall', () => {
     expect(s.balls[0].damage).toBe(3)
     expect(Math.hypot(s.balls[0].vx, s.balls[0].vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
   })
+
+  it('launches a red ball by default', () => {
+    const s = playing()
+    launchBall(s, 5, 5, 0)
+    expect(s.balls[0].kind).toBe('red')
+  })
+
+  it('refuses a piercing ball without the skill', () => {
+    const s = playing()
+    expect(launchBall(s, 5, 5, 0, 'piercing')).toBe(false)
+    expect(s.balls).toHaveLength(0)
+    expect(s.tray).toBe(5)
+  })
+
+  it('refuses an explosive ball without the skill', () => {
+    const s = playing()
+    expect(launchBall(s, 5, 5, 0, 'explosive')).toBe(false)
+    expect(s.tray).toBe(5)
+  })
+
+  it('launches a piercing ball at base speed with full strength once unlocked', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.skills.redSpeed = 3
+    s.skills.redStrength = 4
+    expect(launchBall(s, 5, 5, 0, 'piercing')).toBe(true)
+    const b = s.balls[0]
+    expect(b.kind).toBe('piercing')
+    expect(b.strength).toBe(CONFIG.PIERCING_STRENGTH)
+    expect(b.damage).toBe(CONFIG.PIERCING_STRENGTH)
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(s.tray).toBe(4)
+  })
 })
 
 describe('tick', () => {
@@ -356,6 +389,17 @@ describe('skills', () => {
     const b = s.balls[0]
     expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
     expect(Math.atan2(b.vy, b.vx)).toBeCloseTo(0.6)
+  })
+
+  it('red upgrades leave flying piercing balls untouched', () => {
+    const s = playing()
+    s.balls.push(makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'))
+    s.coins = 10
+    buySkill(s, 'redStrength')
+    buySkill(s, 'redSpeed')
+    const b = s.balls[0]
+    expect(b.damage).toBe(CONFIG.PIERCING_STRENGTH)
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
   })
 
   it('buySkill fails if already owned', () => {

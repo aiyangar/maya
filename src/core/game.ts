@@ -1,6 +1,6 @@
 import { stepBalls } from '../physics/step'
 import { makeBall } from '../physics/ball'
-import type { Ball } from '../physics/ball'
+import type { Ball, BallKind } from '../physics/ball'
 import { idx, inBounds, isOpen, revealSilverNear } from './board'
 import { CONFIG } from './config'
 import type { GameEvent } from './events'
@@ -90,10 +90,22 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
   return events
 }
 
-export function launchBall(s: GameState, x: number, y: number, angleRad: number): boolean {
+function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
+  if (kind === 'red') {
+    return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength)
+  }
+  if (!s.skills[kind]) return null
+  const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.BALL_DAMAGE
+  return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED, damage, kind)
+}
+
+export function launchBall(s: GameState, x: number, y: number, angleRad: number, kind: BallKind = 'red'): boolean {
   if (s.phase !== 'playing' || s.tray <= 0) return false
   if (!inBounds(s.board, x, y) || !isOpen(s.board, x, y)) return false
-  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength))
+  const ball = ballFor(s, kind, x, y, angleRad)
+  if (ball === null) return false
+  s.balls.push(ball)
+  s.nextBallId++
   s.tray -= 1
   return true
 }
@@ -161,12 +173,12 @@ export function buySkill(s: GameState, id: SkillId): boolean {
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
   if (id === 'redStrength') {
-    for (const b of s.balls) if (b.kind === 'standard') b.damage = s.skills.redStrength
+    for (const b of s.balls) if (b.kind === 'red') b.damage = s.skills.redStrength
   } else if (id === 'redSpeed') {
     const target = CONFIG.BALL_SPEED * s.skills.redSpeed
     for (const b of s.balls) {
       const mag = Math.hypot(b.vx, b.vy)
-      if (b.kind !== 'standard' || mag === 0) continue
+      if (b.kind !== 'red' || mag === 0) continue
       b.vx *= target / mag
       b.vy *= target / mag
     }
