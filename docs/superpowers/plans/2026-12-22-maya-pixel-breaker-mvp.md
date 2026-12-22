@@ -249,10 +249,10 @@
   - `screenToCell(cam, sx, sy, viewW, viewH): { x: number; y: number }`.
   - `drawFrame(ctx: CanvasRenderingContext2D, s: GameState, cam: Camera, aim: { x: number; y: number; angle: number } | null, t: number): void`.
 
-- [ ] **Step 1: Failing tests:** `openBounds` null on full board, 3×3 after mine; `fitBounds` of a 3×3 at (50,50) in 800×800 with margin 4 → centre (51.5±0.5), zoom = 800/11; `zoomAt` keeps `screenToCell` under cursor unchanged (±1e-6) and sets `manual`; `followStep` converges to target within 3 s of 1/60 steps.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** Renderer: offscreen 100×100 canvas filled via `ImageData` (unrevealed = black `#000`, revealed colours = rainbow palette, white `#f5f5f0`, silver shimmer when revealed, golden glow), drawn scaled with `imageSmoothingEnabled = false`; balls as soft white circles radius 0.35 cell; aim line from launch cell while aiming; subtle grid only at zoom ≥ 12.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(render): camera with auto-follow and canvas board renderer`.
+- [x] **Step 1: Failing tests:** `openBounds` null on full board, 3×3 after mine; `fitBounds` of a 3×3 at (50,50) in 800×800 with margin 4 → centre (51.5±0.5), zoom = 800/11; `zoomAt` keeps `screenToCell` under cursor unchanged (±1e-6) and sets `manual`; `followStep` converges to target within 3 s of 1/60 steps.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** Renderer: offscreen 100×100 canvas filled via `ImageData` (unrevealed = black `#000`, revealed colours = rainbow palette, white `#f5f5f0`, silver shimmer when revealed, golden glow), drawn scaled with `imageSmoothingEnabled = false`; balls as soft white circles radius 0.35 cell; aim line from launch cell while aiming; subtle grid only at zoom ≥ 12.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(render): camera with auto-follow and canvas board renderer`.
 
 ### Task 11: Game loop, input, HUD
 
