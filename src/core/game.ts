@@ -103,6 +103,10 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       events.push({ type: 'white', x, y })
       continue
     }
+    if (outcome === 'goldenRevealed') {
+      events.push({ type: 'goldenRevealed', x, y })
+      continue
+    }
     if (outcome === 'hit' || outcome === 'drop') {
       events.push({ type: outcome, x, y, colour: colourBefore })
       continue

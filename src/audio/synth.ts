@@ -70,6 +70,8 @@ function plan(e: GameEvent): Plan | null {
         tones: freqs.map((freq) => ({ freq, type: 'sine' as const, peak: 0.06, attack: 0.01, decay: 2 })),
       }
     }
+    case 'goldenRevealed':
+      return null
     case 'silver':
       return {
         key: noteKey([B5, FS6]),
