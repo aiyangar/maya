@@ -19,6 +19,19 @@ export function pointsForHit(colour: number): number {
   return colour >= 1 && colour <= 7 ? colour + 1 : 0
 }
 
+export function pointsForDrop(before: number, after: number): number {
+  if (before < 1 || before > 7) return 0
+  let points = 0
+  for (let c = Math.max(after, 0) + 1; c <= before; c++) points += c + 1
+  return points
+}
+
+export function recordDrop(stats: LevelStats, before: number, after: number): number {
+  const points = pointsForDrop(before, after)
+  stats.score += points
+  return points
+}
+
 export function recordHit(stats: LevelStats, colour: number): number {
   const points = pointsForHit(colour)
   stats.score += points

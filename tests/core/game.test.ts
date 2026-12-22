@@ -142,6 +142,15 @@ describe('launchBall', () => {
     expect(s.balls[0].x).toBe(5.5)
     expect(s.nextBallId).toBe(2)
   })
+
+  it('launches a red ball with damage and speed following the skill levels', () => {
+    const s = playing()
+    s.skills.redStrength = 3
+    s.skills.redSpeed = 2
+    launchBall(s, 5, 5, 0)
+    expect(s.balls[0].damage).toBe(3)
+    expect(Math.hypot(s.balls[0].vx, s.balls[0].vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
+  })
 })
 
 describe('tick', () => {
@@ -206,6 +215,15 @@ describe('tick', () => {
       if (s.stats.score !== before) scores.push(s.stats.score - before)
     }
     expect(scores).toEqual([8, 8, 7, 6, 5, 4, 3, 2])
+  })
+
+  it('a red ball with damage 3 drops three colours on a revealed violet', () => {
+    const s = playing()
+    aimAt(s, Cell.Violet)
+    s.balls[0].damage = 3
+    s.board.revealed[idx(s.board, 12, 10)] = 1
+    runUntil(s, () => s.stats.score > 0)
+    expect(s.stats.score).toBe(8 + 7 + 6)
   })
 
   it('placeMine scores n+1 per destroyed colour and nothing for silver', () => {
@@ -336,6 +354,24 @@ describe('skills', () => {
     expect(buySkill(s, 'redSpeed')).toBe(false)
     expect(s.skills.redSpeed).toBe(2)
     expect(s.coins).toBe(9)
+  })
+
+  it('buying Fuerza updates the damage of red balls already flying', () => {
+    const s = playing()
+    s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1))
+    s.coins = 5
+    buySkill(s, 'redStrength')
+    expect(s.balls.map((b) => b.damage)).toEqual([2, 2])
+  })
+
+  it('buying Velocidad rescales flying red balls keeping their direction', () => {
+    const s = playing()
+    s.balls.push(makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED))
+    s.coins = 5
+    buySkill(s, 'redSpeed')
+    const b = s.balls[0]
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
+    expect(Math.atan2(b.vy, b.vx)).toBeCloseTo(0.6)
   })
 
   it('buySkill fails if already owned', () => {

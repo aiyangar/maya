@@ -31,12 +31,14 @@ export function applyHit(board: Board, x: number, y: number, damage: number): Hi
   const firstReveal = board.revealed[i] === 0
   board.revealed[i] = 1
 
-  if (colourBefore === Cell.White) return { outcome: 'white', colourBefore, firstReveal }
+  if (colourBefore === Cell.White) {
+    return { outcome: 'white', colourBefore, colourAfter: colourBefore, firstReveal }
+  }
   if (colourBefore === Cell.Golden && firstReveal) {
-    return { outcome: 'goldenRevealed', colourBefore, firstReveal }
+    return { outcome: 'goldenRevealed', colourBefore, colourAfter: colourBefore, firstReveal }
   }
   if (colourBefore === Cell.Silver && firstReveal) {
-    return { outcome: 'silverRevealed', colourBefore, firstReveal }
+    return { outcome: 'silverRevealed', colourBefore, colourAfter: colourBefore, firstReveal }
   }
   if (colourBefore === Cell.Silver || colourBefore === Cell.Golden) {
     board.kind[i] = Cell.Empty
@@ -44,19 +46,20 @@ export function applyHit(board: Board, x: number, y: number, damage: number): Hi
     return {
       outcome: colourBefore === Cell.Golden ? 'golden' : 'silver',
       colourBefore,
+      colourAfter: Cell.Empty,
       firstReveal,
     }
   }
 
-  if (firstReveal) return { outcome: 'hit', colourBefore, firstReveal }
+  if (firstReveal) return { outcome: 'hit', colourBefore, colourAfter: colourBefore, firstReveal }
 
   const colourAfter = colourBefore - damage
   if (colourAfter < Cell.Red) {
     board.kind[i] = Cell.Empty
-    return { outcome: 'break', colourBefore, firstReveal }
+    return { outcome: 'break', colourBefore, colourAfter: Cell.Empty, firstReveal }
   }
   board.kind[i] = colourAfter
-  return { outcome: 'drop', colourBefore, firstReveal }
+  return { outcome: 'drop', colourBefore, colourAfter, firstReveal }
 }
 
 export function destroyCell(board: Board, x: number, y: number): void {

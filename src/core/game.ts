@@ -7,7 +7,7 @@ import type { GameEvent } from './events'
 import { revealCompletedGlyph } from './glyph'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
-import { createLevelStats, recordDestroyed, recordHit } from './progress'
+import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
 import { buy, canBuy, defaultSkills, nextCost } from './skills'
@@ -98,7 +98,7 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
 export function launchBall(s: GameState, x: number, y: number, angleRad: number): boolean {
   if (s.phase !== 'playing' || s.tray <= 0) return false
   if (!inBounds(s.board, x, y) || !isOpen(s.board, x, y)) return false
-  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED))
+  s.balls.push(makeBall(s.nextBallId++, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength))
   s.tray -= 1
   return true
 }
@@ -108,7 +108,7 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
 
   for (const { cx: x, cy: y, result } of collisions) {
-    const { outcome, colourBefore } = result
+    const { outcome, colourBefore, colourAfter } = result
     if (outcome === 'white') {
       events.push({ type: 'white', x, y })
       if (result.firstReveal) {
@@ -126,13 +126,14 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       continue
     }
     if (outcome === 'hit' || outcome === 'drop') {
-      recordHit(s.stats, colourBefore)
+      if (outcome === 'hit') recordHit(s.stats, colourBefore)
+      else recordDrop(s.stats, colourBefore, colourAfter)
       events.push({ type: outcome, x, y, colour: colourBefore })
       continue
     }
 
     if (outcome === 'break') {
-      recordHit(s.stats, colourBefore)
+      recordDrop(s.stats, colourBefore, colourAfter)
       events.push({ type: 'break', x, y, colour: colourBefore })
     } else if (outcome === 'golden') {
       events.push({ type: 'golden', x, y })
@@ -168,6 +169,17 @@ export function buySkill(s: GameState, id: SkillId): boolean {
   if (!canBuy(s.skills, id, s.coins)) return false
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
+  if (id === 'redStrength') {
+    for (const b of s.balls) if (b.kind === 'standard') b.damage = s.skills.redStrength
+  } else if (id === 'redSpeed') {
+    const target = CONFIG.BALL_SPEED * s.skills.redSpeed
+    for (const b of s.balls) {
+      const mag = Math.hypot(b.vx, b.vy)
+      if (b.kind !== 'standard' || mag === 0) continue
+      b.vx *= target / mag
+      b.vy *= target / mag
+    }
+  }
   return true
 }
 

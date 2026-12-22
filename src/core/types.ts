@@ -25,5 +25,6 @@ export type HitOutcome = 'hit' | 'drop' | 'break' | 'golden' | 'goldenRevealed' 
 export type HitResult = {
   outcome: HitOutcome
   colourBefore: number
+  colourAfter: number
   firstReveal: boolean
 }

@@ -95,17 +95,17 @@
 ### Task 6: Multi-colour damage scoring (`feature/red-ball-upgrades`)
 
 **Files:** Modify `src/core/types.ts` (`HitResult.colourAfter: number`), `src/core/board.ts`, `src/core/progress.ts` (`pointsForDrop(before, after)`), `src/core/game.ts`; tests.
-- [ ] **Step 1: Failing tests:** revealed violet hit with damage 3 → drop to green, `colourAfter` 4, points 8+7+6 = 21; damage ≥ colour → break, points Σ down to red; reveal hit points n+1 (unchanged).
-- [ ] **Step 2–4:** RED → implement → GREEN. **Step 5: Commit** `update(core): score every colour peeled by a hit`.
+- [x] **Step 1: Failing tests:** revealed violet hit with damage 3 → drop to green, `colourAfter` 4, points 8+7+6 = 21; damage ≥ colour → break, points Σ down to red; reveal hit points n+1 (unchanged).
+- [x] **Step 2–4:** RED → implement → GREEN. **Step 5: Commit** `update(core): score every colour peeled by a hit`.
 
 ### Task 7: Red Fuerza and Velocidad (`feature/red-ball-upgrades`)
 
 **Files:** Modify `src/physics/ball.ts` (`Ball.damage`), `src/physics/step.ts` (use `ball.damage`), `src/core/game.ts`, `src/core/skills.ts` (deliver redStrength, redSpeed); tests.
 
 **Interfaces:** launch sets red `damage = redStrength`, speed `BALL_SPEED × redSpeed`; `buySkill` for redStrength/redSpeed updates red balls already flying (damage; velocity rescaled keeping direction).
-- [ ] **Step 1: Failing tests:** launched red ball damage/speed follow levels; buying Velocidad mid-level rescales existing red balls' |v| and preserves direction (Review Focus 5); a red ball with damage 3 drops 3 colours on a revealed cell.
-- [ ] **Step 2–4:** RED → implement → GREEN (prediction still uses balls' own damage, no game-state coupling).
-- [ ] **Step 5: Commit** `feat: red ball strength and speed upgrades`.
+- [x] **Step 1: Failing tests:** launched red ball damage/speed follow levels; buying Velocidad mid-level rescales existing red balls' |v| and preserves direction (Review Focus 5); a red ball with damage 3 drops 3 colours on a revealed cell.
+- [x] **Step 2–4:** RED → implement → GREEN (prediction still uses balls' own damage, no game-state coupling).
+- [x] **Step 5: Commit** `feat: red ball strength and speed upgrades`.
 
 ### Task 8: Piercing physics (`feature/piercing-ball`)
 
