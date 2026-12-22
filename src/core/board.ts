@@ -23,10 +23,6 @@ export function isOpen(board: Board, x: number, y: number): boolean {
   return board.kind[idx(board, x, y)] === Cell.Empty
 }
 
-export function hitsToDrop(colour: number): number {
-  return colour + 1
-}
-
 export function applyHit(board: Board, x: number, y: number, damage: number): HitResult {
   const i = idx(board, x, y)
   const colourBefore = board.kind[i]
@@ -52,18 +48,14 @@ export function applyHit(board: Board, x: number, y: number, damage: number): Hi
     }
   }
 
-  const taken = board.hits[i] + damage
-  if (taken < hitsToDrop(colourBefore)) {
-    board.hits[i] = taken
-    return { outcome: 'hit', colourBefore, firstReveal }
-  }
+  if (firstReveal) return { outcome: 'hit', colourBefore, firstReveal }
 
-  board.hits[i] = 0
-  if (colourBefore === Cell.Red) {
+  const colourAfter = colourBefore - damage
+  if (colourAfter < Cell.Red) {
     board.kind[i] = Cell.Empty
     return { outcome: 'break', colourBefore, firstReveal }
   }
-  board.kind[i] = colourBefore - 1
+  board.kind[i] = colourAfter
   return { outcome: 'drop', colourBefore, firstReveal }
 }
 

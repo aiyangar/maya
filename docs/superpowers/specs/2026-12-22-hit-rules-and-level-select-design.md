@@ -7,7 +7,7 @@ Builds on: `2026-12-22-maya-pixel-breaker-design.md`, `2026-12-22-golden-ceremon
 Faster, more readable pace and a session model that fits a casual game: every browser visit starts fresh, but progress (unlocked levels, coins, skills) is kept and any reached level can be replayed.
 
 ## Part 1 — Hit rules and scoring (branch `update/hit-rules`)
-- A colour-n block (red 1 … violet 7) withstands **n + 1 hits per stage**, then drops to colour n − 1 (red disappears). The **first hit always reveals** the colour and counts inside the first stage. Totals: red 2, violet 8+7+…+2 = 35. (Replaces 2n − 1.)
+- A colour-n block (red 1 … violet 7) takes **n + 1 hits in total**: the **first hit only reveals** the colour; every later hit drops it one colour (damage d drops d colours); a hit on red breaks it. Totals: red 2, green 5, violet 8. (Revised 2026-12-22 by the user; earlier drafts used n + 1 hits per stage, and before that 2n − 1.)
 - **Silver:** a hidden silver needs a reveal hit (event `silverRevealed`) and then one break hit; a silver already activated by proximity breaks in one hit. **Golden:** unchanged (reveal hit, then break with ceremony). **White:** unchanged.
 - **Score per hit, not per break:** each hit on a colour block gives **n + 1 points**, n = the block's colour at the moment of the hit (before any drop). White, silver and golden hits give 0 points (they have their own rewards). Mine: each colour cell it destroys counts as one hit (n + 1 points); silver/golden 0.
 - Fibonacci ball rewards still count destroyed pixels (unchanged).

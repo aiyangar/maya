@@ -184,21 +184,21 @@ describe('tick', () => {
   it('emits hit for a multi-hit colour without destroying it', () => {
     const s = playing()
     aimAt(s, Cell.Orange)
-    const events = runUntil(s, () => s.board.hits[idx(s.board, 12, 10)] > 0)
+    const events = runUntil(s, () => s.board.revealed[idx(s.board, 12, 10)] === 1)
     expect(events.some((e) => e.type === 'hit' && e.colour === Cell.Orange)).toBe(true)
     expect(s.stats.score).toBe(3)
   })
 
-  it('scores 8 per violet hit including the drop, then 7 for indigo', () => {
+  it('scores n+1 of the colour before each hit as a violet is peeled down', () => {
     const s = playing()
     aimAt(s, Cell.Violet)
     const scores: number[] = []
-    for (let i = 0; i < 2000 && scores.length < 9; i++) {
+    for (let i = 0; i < 2000 && scores.length < 8; i++) {
       const before = s.stats.score
       tick(s, 0.05)
       if (s.stats.score !== before) scores.push(s.stats.score - before)
     }
-    expect(scores).toEqual([8, 8, 8, 8, 8, 8, 8, 8, 7])
+    expect(scores).toEqual([8, 8, 7, 6, 5, 4, 3, 2])
   })
 
   it('placeMine scores n+1 per destroyed colour and nothing for silver', () => {
