@@ -89,10 +89,10 @@
 
 **Interfaces:**
 - Produces `arpeggioSchedule(): { freq: number; offset: number }[]` (C4 E4 F#4 G4 B4 C5, offsets 0, 0.12, …) exported from `src/audio/scale.ts`; synth gains `setDuck(gain: number): void`.
-- [ ] **Step 1: Failing test:** `arpeggioSchedule()` frequencies equal `lydianFrequency(1)`, `(3)`, `(4)`, `(5)`, `(7)`, and 523.25 (±0.01), offsets 0..0.6 step 0.12.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement:** `golden` plays the arpeggio (triangle+sine, peak ≤ 0.12 each, decay ~2.5 s, priority) replacing the old chord; `goldenRevealed` plays a soft shimmer (F#5+B5+C6 sines, peak ≤ 0.04, decay 1.2 s, priority). Route priority voices to the compressor directly and other voices through a `duckBus` gain; `setDuck(g)` ramps `duckBus.gain` to g over 0.2 s (no-op before resume).
-- [ ] **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
-- [ ] **Step 5: Commit** `feat(audio): Lydian arpeggio for golden break, reveal shimmer, ducking`.
+- [x] **Step 1: Failing test:** `arpeggioSchedule()` frequencies equal `lydianFrequency(1)`, `(3)`, `(4)`, `(5)`, `(7)`, and 523.25 (±0.01), offsets 0..0.6 step 0.12.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement:** `golden` plays the arpeggio (triangle+sine, peak ≤ 0.12 each, decay ~2.5 s, priority) replacing the old chord; `goldenRevealed` plays a soft shimmer (F#5+B5+C6 sines, peak ≤ 0.04, decay 1.2 s, priority). Route priority voices to the compressor directly and other voices through a `duckBus` gain; `setDuck(g)` ramps `duckBus.gain` to g over 0.2 s (no-op before resume).
+- [x] **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
+- [x] **Step 5: Commit** `feat(audio): Lydian arpeggio for golden break, reveal shimmer, ducking`.
 
 ### Task 5: Ceremony visuals
 
