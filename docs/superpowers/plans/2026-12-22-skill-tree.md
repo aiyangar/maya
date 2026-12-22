@@ -80,7 +80,7 @@
 - [x] **Step 1:** Overlay screen "Habilidades": columns General / Bolita roja / Penetrante / Explosiva (only branches with delivered skills), cards with name, description, cost or "Comprada"/"Nivel N", buy button (disabled when unaffordable). Coins shown on top. Opened from LevelSelect ("Habilidades" button) and the HUD; in-game it pauses the simulation (skip tick, freeze real-time cooldown clocks by tracking paused duration). Buying → `buySkill` in-game (or progress-only from the selector) → save progress.
 - [x] **Step 2:** Remove the old "Recoger (3 monedas)" buy path from the HUD (buying now happens in the tree).
 - [x] **Step 3: Verify** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
-- [ ] **Step 4:** Controller browser check (fresh dev server port if :5173 CSS is stale): open tree from selector and HUD, buy Recoger with rigged coins, pause/resume, right-click collect works.
+- [x] **Step 4:** Controller browser check (fresh dev server port if :5173 CSS is stale): open tree from selector and HUD, buy Recoger with rigged coins, pause/resume, right-click collect works.
 - [x] **Step 5: Commit** `feat(ui): skill tree screen`.
 
 ### Task 5: Time boost (`feature/time-boost`)
