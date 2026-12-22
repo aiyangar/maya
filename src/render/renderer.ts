@@ -11,7 +11,14 @@ export type Burst = { x: number; y: number; age: number }
 export type Flash = { x: number; y: number; age: number }
 export type BlastRing = { x: number; y: number; age: number }
 export type SightRing = { x: number; y: number; radius: number; age: number }
-type Fx = { burst: Burst | null; flash?: Flash | null; blasts?: readonly BlastRing[]; sights?: readonly SightRing[] }
+export type BoltFx = { fromX: number; fromY: number; toX: number; toY: number; age: number }
+type Fx = {
+  burst: Burst | null
+  flash?: Flash | null
+  blasts?: readonly BlastRing[]
+  sights?: readonly SightRing[]
+  bolts?: readonly BoltFx[]
+}
 
 const FOG: Rgb = [0, 0, 0]
 const OPEN_SPACE: Rgb = [0x1b, 0x26, 0x22]
@@ -36,6 +43,7 @@ export const BLAST_DURATION_S = 0.35
 const BLAST_START_RADIUS = 0.5
 const BLAST_END_RADIUS = 1.8
 export const SIGHT_DURATION_S = 0.4
+export const BOLT_DURATION_S = 0.2
 const SIGHT_START_RADIUS = 0.5
 
 let offscreen: HTMLCanvasElement | null = null
@@ -138,6 +146,7 @@ export function drawFrame(
   drawBalls(ctx, s, t)
   for (const blast of fx?.blasts ?? []) drawBlast(ctx, blast)
   for (const ring of fx?.sights ?? []) drawSight(ctx, ring)
+  for (const bolt of fx?.bolts ?? []) drawBolt(ctx, bolt)
   if (fx?.burst) drawBurst(ctx, fx.burst)
   if (fx?.flash) drawFlash(ctx, fx.flash)
 
@@ -186,6 +195,7 @@ function drawAim(ctx: CanvasRenderingContext2D, aim: Aim, zoom: number): void {
 
 const ROOK_RGB = [47, 212, 196] as const
 const SEER_RGB = [180, 140, 255] as const
+const LIGHTNING_RGB = [255, 225, 77] as const
 
 function drawBalls(ctx: CanvasRenderingContext2D, s: GameState, t: number): void {
   const [r, g, b] = RAINBOW[Cell.Red]
@@ -200,7 +210,7 @@ function drawBalls(ctx: CanvasRenderingContext2D, s: GameState, t: number): void
       drawExplosiveBall(ctx, ball.id, bx, by, t)
       continue
     }
-    const [cr, cg, cb] = ball.kind === 'rook' ? ROOK_RGB : ball.kind === 'seer' ? SEER_RGB : [r, g, b]
+    const [cr, cg, cb] = ball.kind === 'rook' ? ROOK_RGB : ball.kind === 'seer' ? SEER_RGB : ball.kind === 'lightning' ? LIGHTNING_RGB : [r, g, b]
     const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
     glow.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 1)`)
     glow.addColorStop(0.6, `rgba(${cr}, ${cg}, ${cb}, 0.9)`)
@@ -285,6 +295,49 @@ function drawSight(ctx: CanvasRenderingContext2D, ring: SightRing): void {
   ctx.lineWidth = 0.2 * alpha + 0.03
   ctx.beginPath()
   ctx.arc(ring.x + 0.5, ring.y + 0.5, SIGHT_START_RADIUS + (ring.radius - SIGHT_START_RADIUS) * progress, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function hash01(a: number, b: number, c: number): number {
+  const n = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453
+  return n - Math.floor(n)
+}
+
+export function boltPoints(bolt: Pick<BoltFx, 'fromX' | 'fromY' | 'toX' | 'toY'>): { x: number; y: number }[] {
+  const { fromX, fromY, toX, toY } = bolt
+  const inner = 5 + Math.floor(hash01(fromX, fromY, toX + toY) * 3)
+  const dx = toX - fromX
+  const dy = toY - fromY
+  const len = Math.hypot(dx, dy) || 1
+  const nx = -dy / len
+  const ny = dx / len
+  const pts = [{ x: fromX, y: fromY }]
+  for (let i = 1; i <= inner; i++) {
+    const f = i / (inner + 1)
+    const h = hash01(fromX + i, fromY - i, toX * 1.7 + toY * 0.3)
+    const off = (0.08 + 0.22 * h) * (hash01(toX, toY, i + fromX) < 0.5 ? -1 : 1)
+    pts.push({ x: fromX + dx * f + nx * off, y: fromY + dy * f + ny * off })
+  }
+  pts.push({ x: toX, y: toY })
+  return pts
+}
+
+function drawBolt(ctx: CanvasRenderingContext2D, bolt: BoltFx): void {
+  if (bolt.age >= BOLT_DURATION_S || bolt.age < 0) return
+  const alpha = 1 - bolt.age / BOLT_DURATION_S
+  const pts = boltPoints(bolt)
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.shadowColor = `rgba(200, 230, 255, ${alpha})`
+  ctx.shadowBlur = 0.4
+  ctx.strokeStyle = `rgba(200, 230, 255, ${0.9 * alpha})`
+  ctx.lineWidth = 0.08
+  ctx.beginPath()
+  ctx.moveTo(pts[0].x, pts[0].y)
+  for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y)
   ctx.stroke()
   ctx.restore()
 }

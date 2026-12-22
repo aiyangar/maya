@@ -151,9 +151,16 @@ function plan(e: GameEvent): Plan | null {
         duration: 1.3,
         tones: [C5, G5].map((freq) => ({ freq, type: 'sine' as const, peak: 0.04, attack: 0.02, decay: 1.2 })),
       }
+    case 'bolt':
+      return {
+        key: 'bolt',
+        voiceClass: 'minor',
+        duration: 0.06,
+        minIntervalS: 0.12,
+        tones: [{ freq: 1800, endFreq: 900, type: 'triangle', peak: 0.03, attack: 0.003, decay: 0.05 }],
+      }
     case 'edge':
     case 'levelComplete':
-    case 'bolt':
       return null
   }
 }

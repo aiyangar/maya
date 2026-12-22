@@ -222,7 +222,7 @@ export function SkillTree({ coins, skills, onBuy, onClose }: SkillTreeProps) {
           </div>
         </header>
         <div className="flex flex-1 flex-col items-center gap-6 lg:flex-row lg:items-start">
-          <div className="flex flex-1 items-start justify-center gap-16">
+          <div className="flex flex-1 items-start justify-center gap-12">
             {TRUNKS.map((t) => {
               const trunkBoxes = boxes.filter((b) => b.trunk === t.id)
               const keys = new Set(trunkBoxes.map((b) => b.key))
