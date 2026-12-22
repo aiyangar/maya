@@ -6,7 +6,7 @@ import { CONFIG } from './config'
 import type { GameEvent } from './events'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
-import { createLevelStats, recordDestroyed } from './progress'
+import { createLevelStats, pointsForHit, recordDestroyed, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng } from './rng'
 import type { Rng } from './rng'
@@ -66,8 +66,9 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
   const result = detonateMine(s.board, x, y, s.rng)
   const events: GameEvent[] = [{ type: 'mine', cells: result.destroyed }]
 
-  for (const i of result.destroyed) {
+  for (const [n, i] of result.destroyed.entries()) {
     recordDestroyed(s.stats, 'mine')
+    s.stats.score += pointsForHit(result.destroyedKinds[n])
     pushRevealed(s, i % s.board.size, Math.floor(i / s.board.size), events)
   }
   s.coins += result.silverDestroyed
@@ -107,13 +108,20 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       events.push({ type: 'goldenRevealed', x, y })
       continue
     }
+    if (outcome === 'silverRevealed') {
+      events.push({ type: 'silverRevealed', x, y })
+      continue
+    }
     if (outcome === 'hit' || outcome === 'drop') {
+      recordHit(s.stats, colourBefore)
       events.push({ type: outcome, x, y, colour: colourBefore })
       continue
     }
 
-    if (outcome === 'break') events.push({ type: 'break', x, y, colour: colourBefore })
-    else if (outcome === 'golden') {
+    if (outcome === 'break') {
+      recordHit(s.stats, colourBefore)
+      events.push({ type: 'break', x, y, colour: colourBefore })
+    } else if (outcome === 'golden') {
       events.push({ type: 'golden', x, y })
       if (!s.goldenFound) {
         s.goldenFound = true

@@ -145,7 +145,7 @@ describe('tick', () => {
     aimAt(s, Cell.Red)
     const events = runUntil(s, () => s.stats.ballDestroyed > 0)
     expect(events.some((e) => e.type === 'break' && e.colour === Cell.Red)).toBe(true)
-    expect(s.stats.score).toBe(1)
+    expect(s.stats.score).toBe(4)
     expect(fibThreshold(0)).toBe(1)
     expect(events.filter((e) => e.type === 'ballEarned')).toHaveLength(1)
     expect(s.tray).toBe(1)
@@ -156,7 +156,31 @@ describe('tick', () => {
     aimAt(s, Cell.Orange)
     const events = runUntil(s, () => s.board.hits[idx(s.board, 12, 10)] > 0)
     expect(events.some((e) => e.type === 'hit' && e.colour === Cell.Orange)).toBe(true)
-    expect(s.stats.score).toBe(0)
+    expect(s.stats.score).toBe(3)
+  })
+
+  it('scores 8 per violet hit including the drop, then 7 for indigo', () => {
+    const s = playing()
+    aimAt(s, Cell.Violet)
+    const scores: number[] = []
+    for (let i = 0; i < 2000 && scores.length < 9; i++) {
+      const before = s.stats.score
+      tick(s, 0.05)
+      if (s.stats.score !== before) scores.push(s.stats.score - before)
+    }
+    expect(scores).toEqual([8, 8, 8, 8, 8, 8, 8, 8, 7])
+  })
+
+  it('placeMine scores n+1 per destroyed colour and nothing for silver', () => {
+    const s = newGame(3)
+    s.board = createBoard(CONFIG.BOARD_SIZE)
+    const kinds = [1, 2, 3, 4, 5, 6, 7, Cell.Silver, 1]
+    let k = 0
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) setCell(s, 50 + dx, 50 + dy, kinds[k++])
+    setCell(s, 10, 10, Cell.Red)
+    placeMine(s, 50, 50)
+    expect(s.stats.score).toBe(2 + 3 + 4 + 5 + 6 + 7 + 8 + 0 + 2)
+    expect(s.stats.ballDestroyed).toBe(0)
   })
 
   it('emits white without scoring', () => {
@@ -167,10 +191,14 @@ describe('tick', () => {
     expect(s.stats.score).toBe(0)
   })
 
-  it('breaking silver awards a coin', () => {
+  it('hidden silver needs a reveal hit first, then a second hit awards a coin', () => {
     const s = playing()
     aimAt(s, Cell.Silver)
     const events = runUntil(s, () => s.coins > 0)
+    const revealAt = events.findIndex((e) => e.type === 'silverRevealed')
+    const breakAt = events.findIndex((e) => e.type === 'silver')
+    expect(revealAt).toBeGreaterThanOrEqual(0)
+    expect(breakAt).toBeGreaterThan(revealAt)
     expect(s.coins).toBe(1)
     expect(events.some((e) => e.type === 'silver')).toBe(true)
   })
@@ -179,7 +207,7 @@ describe('tick', () => {
     const s = playing()
     aimAt(s, Cell.Red)
     setCell(s, 20, 10, Cell.Silver)
-    const events = runUntil(s, () => s.stats.score > 0)
+    const events = runUntil(s, () => s.stats.ballDestroyed > 0)
     expect(events.filter((e) => e.type === 'silverRevealed')).toHaveLength(1)
   })
 
@@ -194,7 +222,7 @@ describe('tick', () => {
     expect(events.filter((e) => e.type === 'goldenRevealed')).toHaveLength(1)
     expect(events.filter((e) => e.type === 'golden')).toHaveLength(1)
     expect(events.findIndex((e) => e.type === 'levelComplete')).toBeGreaterThan(goldenIdx)
-    expect(s.stats.score).toBe(1)
+    expect(s.stats.score).toBe(0)
     expect(events.filter((e) => e.type === 'levelComplete')).toHaveLength(1)
     expect(s.phase).toBe('playing')
     const x = s.balls[0].x

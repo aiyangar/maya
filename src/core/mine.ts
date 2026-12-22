@@ -6,6 +6,7 @@ import type { Board } from './types'
 
 export type MineResult = {
   destroyed: number[]
+  destroyedKinds: number[]
   revealedWhite: number[]
   silverDestroyed: number
 }
@@ -68,13 +69,14 @@ export function detonateMine(board: Board, x: number, y: number, rng: Rng): Mine
     for (const c of candidates.slice(0, Math.min(slotsToRefill, MINE_CELLS))) destroyed.push(c.i)
   }
 
+  const destroyedKinds = destroyed.map((i) => board.kind[i])
   let silverDestroyed = 0
   for (const i of destroyed) {
     if (board.kind[i] === Cell.Silver) silverDestroyed++
     destroyCell(board, i % board.size, Math.floor(i / board.size))
     board.revealed[i] = 1
   }
-  return { destroyed, revealedWhite, silverDestroyed }
+  return { destroyed, destroyedKinds, revealedWhite, silverDestroyed }
 }
 
 export function placeGolden(board: Board, rng: Rng, exclude: ReadonlySet<number>): number {
