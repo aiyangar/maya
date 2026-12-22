@@ -90,7 +90,7 @@
 **Interfaces:** `type Boost = { activeUntil: number; readyAt: number }`; `activateBoost(b, nowReal): Boost | null` (needs ready); `boostScale(b, nowReal): number` (10 while active else 1); `cancelBoost(b, nowReal): Boost`; `frameGameDt(realDt: number, scale: number, goldenRevealed: boolean): number` = min(realDt, MAX_FRAME_DT) × scale, capped at 0.25 when goldenRevealed. `tick(s, dt, maxDt = CONFIG.MAX_FRAME_DT)`.
 - [x] **Step 1: Failing tests:** activation only when ready; active 6 s; cooldown 60 s from activation; cancel ends now and keeps readyAt; `frameGameDt(0.1, 10, true)` = 0.25, `(0.1, 10, false)` = 1.0, `(0.5, 1, false)` = 0.25 (Review Focus 4).
 - [x] **Step 2: Run** → FAIL. **Step 3: Implement**; UI: effective scale = ceremony active ? ceremony timeScale : boostScale; ceremony start cancels the boost; "Acelerar" button with cooldown/active indicator; paused while tree open.
-- [ ] **Step 4: Verify** suite + browser check. **Step 5: Commit** `feat: time boost skill`.
+- [x] **Step 4: Verify** suite + browser check. **Step 5: Commit** `feat: time boost skill`.
 
 ### Task 6: Multi-colour damage scoring (`feature/red-ball-upgrades`)
 
