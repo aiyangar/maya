@@ -36,20 +36,27 @@ function NumeralThumb({ level }: { level: number }) {
 type LevelSelectProps = {
   progress: Progress
   onSelect(level: number): void
+  onOpenSkills(): void
 }
 
-export function LevelSelect({ progress, onSelect }: LevelSelectProps) {
+export function LevelSelect({ progress, onSelect, onOpenSkills }: LevelSelectProps) {
   return (
     <div className="absolute inset-0 overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-6 px-4 py-8 text-white/90">
         <h1 className="text-2xl font-light tracking-wide">Elige un nivel</h1>
-        <div className="flex gap-6 text-sm text-white/60">
+        <div className="flex items-center gap-6 text-sm text-white/60">
           <span>
             Monedas: <span className="tabular-nums text-white/90">{fmt(progress.coins)}</span>
           </span>
           <span>
             Puntuación total: <span className="tabular-nums text-white/90">{fmt(progress.lifetimeScore)}</span>
           </span>
+          <button
+            onClick={onOpenSkills}
+            className="rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/90 transition-colors hover:bg-white/20"
+          >
+            Habilidades
+          </button>
         </div>
         <div className="grid w-full grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-7">
           {LEVELS.map((level) => {

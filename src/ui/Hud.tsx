@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
-import { CONFIG } from '../core/config'
 import type { HudSnapshot } from './useGame'
 
 type HudProps = {
   hud: HudSnapshot
   showComplete: boolean
-  onBuyCollect(): void
+  onOpenSkills(): void
   onToggleCollect(): void
   onFollowCamera(): void
   onNextLevel(): void
@@ -28,14 +27,8 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function CollectButton({ hud, onBuy, onToggle }: { hud: HudSnapshot; onBuy(): void; onToggle(): void }) {
-  if (!hud.collectOwned) {
-    return (
-      <button className={button} disabled={hud.locked || hud.coins < CONFIG.COLLECT_COST} onClick={onBuy}>
-        Recoger ({CONFIG.COLLECT_COST} monedas)
-      </button>
-    )
-  }
+function CollectButton({ hud, onToggle }: { hud: HudSnapshot; onToggle(): void }) {
+  if (!hud.collectOwned) return null
   if (hud.collectCooldown > 0) {
     return (
       <button className={button} disabled>
@@ -79,7 +72,10 @@ export function Hud(props: HudProps) {
         <button className={button} disabled={hud.locked} onClick={props.onLevels}>
           Niveles
         </button>
-        <CollectButton hud={hud} onBuy={props.onBuyCollect} onToggle={props.onToggleCollect} />
+        <button className={button} disabled={hud.locked} onClick={props.onOpenSkills}>
+          Habilidades
+        </button>
+        <CollectButton hud={hud} onToggle={props.onToggleCollect} />
         {hud.cameraManual && (
           <button className={button} disabled={hud.locked} onClick={props.onFollowCamera}>
             Seguir cámara
