@@ -60,7 +60,7 @@ export function addBlast(blasts: BlastRing[], e: GameEvent): BlastRing[] {
   return next.length > MAX_BLASTS ? next.slice(next.length - MAX_BLASTS) : next
 }
 
-export const MAX_SIGHTS = 48
+export const MAX_SIGHTS = 12
 
 export function ageSights(rings: SightRing[], dtReal: number): SightRing[] {
   if (rings.length === 0) return rings

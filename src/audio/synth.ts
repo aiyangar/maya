@@ -30,6 +30,7 @@ interface Plan {
   key: string
   voiceClass: VoiceClass
   duration: number
+  minIntervalS?: number
   tones: ToneSpec[]
 }
 
@@ -138,9 +139,10 @@ function plan(e: GameEvent): Plan | null {
     case 'sight':
       return {
         key: 'sight',
-        voiceClass: 'normal',
-        duration: 0.55,
-        tones: [FS6, B6].map((freq) => ({ freq, type: 'sine' as const, peak: 0.02, attack: 0.01, decay: 0.5 })),
+        voiceClass: 'minor',
+        duration: 0.3,
+        minIntervalS: 0.25,
+        tones: [FS6, B6].map((freq) => ({ freq, type: 'sine' as const, peak: 0.02, attack: 0.01, decay: 0.25 })),
       }
     case 'glyphRevealed':
       return {
@@ -213,7 +215,7 @@ export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): vo
       const p = plan(e)
       if (!p) return
       const now = ctx.currentTime
-      if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass)) return
+      if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass, p.minIntervalS)) return
       for (const tone of p.tones) startTone(ctx, p.voiceClass === 'priority' ? input : duckBus, now, tone)
     },
     setDuck(gain) {

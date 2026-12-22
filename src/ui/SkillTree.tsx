@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { trackOf } from '../core/skills'
+import { BALL_KINDS, trackOf } from '../core/skills'
 import type { BallKindId, NodeId, SkillNode, SkillState } from '../core/skills'
 import { boxState, panelFor, treeLayout } from './treeLayout'
 import type { Box, BoxState, Edge } from './treeLayout'
@@ -39,7 +39,9 @@ const gridVars = {
 } as CSSProperties
 
 function ballOf(box: Box): BallKindId | null {
-  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive' || box.node === 'rook' || box.node === 'seer') return box.node
+  if (box.node === 'red') return 'red'
+  const direct = BALL_KINDS.find((k) => k === box.node)
+  if (direct) return direct
   return trackOf(box.node)?.ball ?? null
 }
 

@@ -281,7 +281,7 @@ function drawSight(ctx: CanvasRenderingContext2D, ring: SightRing): void {
   const alpha = 1 - progress
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  ctx.strokeStyle = `rgba(180, 140, 255, ${0.7 * alpha})`
+  ctx.strokeStyle = `rgba(${SEER_RGB[0]}, ${SEER_RGB[1]}, ${SEER_RGB[2]}, ${0.7 * alpha})`
   ctx.lineWidth = 0.2 * alpha + 0.03
   ctx.beginPath()
   ctx.arc(ring.x + 0.5, ring.y + 0.5, SIGHT_START_RADIUS + (ring.radius - SIGHT_START_RADIUS) * progress, 0, Math.PI * 2)

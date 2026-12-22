@@ -53,6 +53,13 @@ describe('VoiceLimiter', () => {
     expect(l.tryAcquire('break:x', 0, 1, 'normal')).toBe(false)
   })
 
+  it('honours a per-call min interval override', () => {
+    const l = make()
+    expect(l.tryAcquire('sight', 0, 0.3, 'minor', 0.25)).toBe(true)
+    expect(l.tryAcquire('sight', 0.2, 0.3, 'minor', 0.25)).toBe(false)
+    expect(l.tryAcquire('sight', 0.25, 0.3, 'minor', 0.25)).toBe(true)
+  })
+
   it('lets priority voices bypass the cap', () => {
     const l = make()
     for (let i = 0; i < 8; i++) l.tryAcquire(`hit:${i}`, 0, 1, 'minor')

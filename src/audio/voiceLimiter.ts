@@ -19,7 +19,7 @@ export class VoiceLimiter {
     this.maxMinorVoices = maxMinorVoices
   }
 
-  tryAcquire(noteKey: string, now: number, durationS: number, voiceClass: VoiceClass = 'normal'): boolean {
+  tryAcquire(noteKey: string, now: number, durationS: number, voiceClass: VoiceClass = 'normal', minIntervalS: number = this.minIntervalS): boolean {
     this.voices = this.voices.filter((v) => v.end > now)
 
     if (voiceClass === 'normal' && this.voices.length >= this.maxVoices) return false
@@ -28,7 +28,7 @@ export class VoiceLimiter {
       if (this.voices.filter((v) => v.minor).length >= this.maxMinorVoices) return false
     }
     const last = this.lastAccepted.get(noteKey)
-    if (last !== undefined && now - last < this.minIntervalS) return false
+    if (last !== undefined && now - last < minIntervalS) return false
 
     this.voices.push({ end: now + durationS, minor: voiceClass === 'minor' })
     this.lastAccepted.set(noteKey, now)

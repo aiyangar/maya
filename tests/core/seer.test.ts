@@ -37,13 +37,14 @@ function stepUntil(s: GameState, done: (events: GameEvent[]) => boolean, limit =
 }
 
 const hasSight = (events: GameEvent[]) => events.some((e) => e.type === 'sight')
+const hasContact = (events: GameEvent[]) => events.some((e) => e.type === 'hit' || e.type === 'drop' || e.type === 'break')
 
 describe('seer ball: reveal before hit', () => {
   it('reveals and damages a hidden coloured cell on the first contact, then two hits drop a colour', () => {
     const s = playing()
     setCell(s, 12, 10, Cell.Orange)
     seer(s, 10, 10, 0)
-    const first = stepUntil(s, hasSight)
+    const first = stepUntil(s, hasContact)
     const i = idx(s.board, 12, 10)
     expect(first).toContainEqual({ type: 'sight', x: 12, y: 10, radius: CONFIG.SEER_SIGHT_RADIUS })
     expect(first).toContainEqual({ type: 'hit', x: 12, y: 10, colour: Cell.Orange })
@@ -52,7 +53,7 @@ describe('seer ball: reveal before hit', () => {
     expect([s.board.kind[i], s.board.hits[i]]).toEqual([Cell.Orange, 2])
     expect(s.stats.score).toBe(0)
 
-    const second = stepUntil(s, hasSight)
+    const second = stepUntil(s, hasContact)
     expect(second).toContainEqual({ type: 'drop', x: 12, y: 10, colour: Cell.Orange })
     expect([s.board.kind[i], s.board.hits[i]]).toEqual([Cell.Red, 0])
     expect(s.stats.score).toBe(pointsForDrop(Cell.Orange, Cell.Red))
@@ -157,7 +158,15 @@ describe('seer ball: reveal before hit', () => {
     expect(s.coins).toBe(1)
   })
 
-  it('emits one sight event per contact and none on edge bounces', () => {
+  it('emits no sight event for a contact that reveals nothing', () => {
+    const s = playing()
+    setCell(s, 12, 10, Cell.Red, true)
+    seer(s, 10, 10, 0)
+    const events = stepUntil(s, hasContact)
+    expect(hasSight(events)).toBe(false)
+  })
+
+  it('emits no sight event on edge bounces', () => {
     const s = playing()
     seer(s, 50, 50, 0)
     let events: GameEvent[] = []

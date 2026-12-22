@@ -125,7 +125,7 @@ export function launchBall(s: GameState, x: number, y: number, angleRad: number,
 
 // The contact cell is broken after its reveal, so its kind at reveal time is the hit's colourBefore.
 function pushSight(s: GameState, x: number, y: number, sight: Sight, colourBefore: number, events: GameEvent[]): void {
-  events.push({ type: 'sight', x, y, radius: sight.radius })
+  if (sight.revealed.length > 0) events.push({ type: 'sight', x, y, radius: sight.radius })
   const contact = idx(s.board, x, y)
   for (const i of sight.revealed) {
     const kind = i === contact ? colourBefore : s.board.kind[i]
