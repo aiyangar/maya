@@ -130,6 +130,14 @@ describe('panelFor', () => {
     expect(p.description).toBe('Se mueve ×3,25')
   })
 
+  it('titles the rook node and its tracks with the rook ball', () => {
+    expect(panelFor(defaultSkills(), 100, box('rook'))).toMatchObject({ title: 'Bolita torre' })
+    expect(panelFor(buy(defaultSkills(), 'rook'), 100, box('speed:rook:1'))).toMatchObject({
+      title: 'Velocidad 1 · Bolita torre',
+      buyId: 'speed:rook',
+    })
+  })
+
   it('shows an owned level as Comprada', () => {
     const p = panelFor(at(2), 1000, box('speed:red:1'))
     expect(p).toMatchObject({ title: 'Velocidad 1 · Bolita básica', status: 'Comprada', cost: null, buyId: null })

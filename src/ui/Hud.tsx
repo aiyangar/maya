@@ -41,6 +41,7 @@ function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: Bal
   const kinds: { kind: BallKind; label: string }[] = [{ kind: 'red', label: 'Roja' }]
   if (hud.piercingOwned) kinds.push({ kind: 'piercing', label: 'Penetrante' })
   if (hud.explosiveOwned) kinds.push({ kind: 'explosive', label: 'Explosiva' })
+  if (hud.rookOwned) kinds.push({ kind: 'rook', label: 'Torre' })
   if (kinds.length < 2) return null
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">

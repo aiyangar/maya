@@ -38,7 +38,7 @@ const gridVars = {
 } as CSSProperties
 
 function ballOf(box: Box): BallKindId | null {
-  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive') return box.node
+  if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive' || box.node === 'rook') return box.node
   return trackOf(box.node)?.ball ?? null
 }
 
