@@ -62,7 +62,7 @@ export const SKILLS: readonly SkillEntry[] = [
   },
 ]
 
-export const deliveredSkills: ReadonlySet<SkillId> = new Set<SkillId>(['collect'])
+export const deliveredSkills: ReadonlySet<SkillId> = new Set<SkillId>(['collect', 'timeBoost'])
 
 export function defaultSkills(): SkillState {
   return {

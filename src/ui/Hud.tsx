@@ -6,6 +6,7 @@ type HudProps = {
   showComplete: boolean
   onOpenSkills(): void
   onToggleCollect(): void
+  onBoost(): void
   onFollowCamera(): void
   onNextLevel(): void
   onDismissComplete(): void
@@ -48,6 +49,29 @@ function CollectButton({ hud, onToggle }: { hud: HudSnapshot; onToggle(): void }
   )
 }
 
+function BoostButton({ hud, onBoost }: { hud: HudSnapshot; onBoost(): void }) {
+  if (!hud.boostOwned) return null
+  if (hud.boostActive > 0) {
+    return (
+      <button className={`${button} bg-sky-300/30! ring-1 ring-sky-200/60`} disabled aria-pressed>
+        Acelerando… {hud.boostActive} s
+      </button>
+    )
+  }
+  if (hud.boostCooldown > 0) {
+    return (
+      <button className={button} disabled>
+        Acelerar ({hud.boostCooldown} s)
+      </button>
+    )
+  }
+  return (
+    <button className={button} disabled={hud.locked || hud.phase !== 'playing'} onClick={onBoost}>
+      Acelerar
+    </button>
+  )
+}
+
 export function Hud(props: HudProps) {
   const { hud } = props
 
@@ -76,6 +100,7 @@ export function Hud(props: HudProps) {
           Habilidades
         </button>
         <CollectButton hud={hud} onToggle={props.onToggleCollect} />
+        <BoostButton hud={hud} onBoost={props.onBoost} />
         {hud.cameraManual && (
           <button className={button} disabled={hud.locked} onClick={props.onFollowCamera}>
             Seguir cámara

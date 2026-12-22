@@ -4,6 +4,7 @@ import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
 import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
+import { findRevealedGolden } from '../core/predict'
 import { buy, canBuy, nextCost, sameSkills } from '../core/skills'
 import type { SkillId } from '../core/skills'
 import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
@@ -11,6 +12,8 @@ import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
+import { activateBoost, boostScale, cancelBoost, createBoost, frameGameDt } from './boost'
+import type { Boost } from './boost'
 import { duckGain, timeScale } from './ceremony'
 import { ceremonyCameraTarget, restoredCamera, useCeremony } from './useCeremony'
 
@@ -28,6 +31,9 @@ export type HudSnapshot = {
   collectOwned: boolean
   collectCooldown: number
   armedCollect: boolean
+  boostOwned: boolean
+  boostActive: number
+  boostCooldown: number
   cameraManual: boolean
   goldenFound: boolean
   locked: boolean
@@ -37,6 +43,7 @@ const WHOLE_BOARD: Bounds = { minX: 0, minY: 0, maxX: CONFIG.BOARD_SIZE - 1, max
 const SNAPSHOT_INTERVAL_S = 0.1
 const IMPORTANT_EVENTS = new Set<GameEvent['type']>(['levelComplete', 'ballEarned', 'silver', 'mine'])
 const CEREMONY_CAMERA_SPEEDUP = 2
+const SCALED_MAX_FRAME_DT = CONFIG.MAX_FRAME_DT * CONFIG.BOOST_SCALE
 
 function wallClock(): number {
   return performance.now() / 1000
@@ -52,6 +59,7 @@ function takeSnapshot(
   total: number,
   cameraManual: boolean,
   armedCollect: boolean,
+  boost: Boost,
   locked: boolean,
   nowReal: number,
 ): HudSnapshot {
@@ -65,6 +73,9 @@ function takeSnapshot(
     collectOwned: s.skills.collect,
     collectCooldown: Math.ceil(Math.max(0, s.collectReadyAtReal - nowReal)),
     armedCollect,
+    boostOwned: s.skills.timeBoost,
+    boostActive: Math.ceil(Math.max(0, boost.activeUntil - nowReal)),
+    boostCooldown: Math.ceil(Math.max(0, boost.readyAt - nowReal)),
     cameraManual,
     goldenFound: s.goldenFound,
     locked,
@@ -96,10 +107,11 @@ export function useGame() {
   const needsFitRef = useRef(true)
   const aimRef = useRef<Aim | null>(null)
   const armedRef = useRef(false)
+  const boostRef = useRef<Boost>(createBoost())
   const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
-    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false, wallClock()),
+    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, createBoost(), false, wallClock()),
   )
   const [showComplete, setShowComplete] = useState(false)
   const [treeOpen, setTreeOpen] = useState(false)
@@ -134,7 +146,7 @@ export function useGame() {
     const c = ceremonyRef.current
     const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
     const total = progressRef.current.lifetimeScore + s.stats.score - creditedRef.current
-    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked(), realNow())
+    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, boostRef.current, isLocked(), realNow())
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
   }, [ceremonyRef, isLocked, realNow])
 
@@ -182,13 +194,19 @@ export function useGame() {
         return
       }
       const startPhase = ceremonyRef.current.phase
-      handleEvents(tick(s, dt * timeScale(ceremonyRef.current)))
+      const realDt = Math.min(Math.max(dt, 0), CONFIG.MAX_FRAME_DT)
+      const scale = startPhase !== 'idle' ? timeScale(ceremonyRef.current) : boostScale(boostRef.current, realNow())
+      const gameDt = frameGameDt(realDt, scale, findRevealedGolden(s.board) !== null)
+      handleEvents(tick(s, gameDt, SCALED_MAX_FRAME_DT))
 
       if (needsFitRef.current) {
         cameraRef.current = { ...fitBounds(WHOLE_BOARD, w, h, 2), mode: 'auto' }
         needsFitRef.current = false
       }
       const step = advance(s, cameraRef.current, dt, startPhase)
+      if (startPhase === 'idle' && ceremonyRef.current.phase !== 'idle') {
+        boostRef.current = cancelBoost(boostRef.current, realNow())
+      }
       synth.setDuck(duckGain(ceremonyRef.current))
 
       const forced = ceremonyCameraTarget(ceremonyRef.current, w, h)
@@ -211,7 +229,7 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
+  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth, realNow])
 
   useEffect(() => {
     const onVisibility = () => {
@@ -271,6 +289,15 @@ export function useGame() {
     refreshHud()
   }, [refreshHud, realNow])
 
+  const activateTimeBoost = useCallback(() => {
+    const s = stateRef.current
+    if (!s.skills.timeBoost || s.phase !== 'playing' || isLocked()) return
+    const next = activateBoost(boostRef.current, realNow())
+    if (!next) return
+    boostRef.current = next
+    refreshHud()
+  }, [isLocked, realNow, refreshHud])
+
   const openTree = useCallback(() => {
     if (treeOpenRef.current) return
     treeOpenRef.current = true
@@ -326,6 +353,7 @@ export function useGame() {
       cameraRef.current = { cx: 50, cy: 50, zoom: 1, mode: 'auto' }
       aimRef.current = null
       armedRef.current = false
+      boostRef.current = createBoost()
       needsFitRef.current = true
       setShowComplete(false)
       setScreen('playing')
@@ -351,6 +379,7 @@ export function useGame() {
     synth.setDuck(duckGain(ceremonyRef.current))
     aimRef.current = null
     armedRef.current = false
+    boostRef.current = createBoost()
     setShowComplete(false)
     setScreen('select')
   }, [credit, resetCeremony, synth, ceremonyRef])
@@ -380,6 +409,7 @@ export function useGame() {
     closeTree,
     buySkill: buySkillById,
     toggleCollect,
+    activateTimeBoost,
     followCamera,
     startLevel,
     goNextLevel,

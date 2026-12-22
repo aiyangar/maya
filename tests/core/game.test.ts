@@ -157,6 +157,12 @@ describe('tick', () => {
     expect(s.time).toBeCloseTo(CONFIG.MAX_FRAME_DT, 6)
   })
 
+  it('clamps dt to a caller-provided max', () => {
+    const s = playing()
+    tick(s, 5, 2.5)
+    expect(s.time).toBeCloseTo(2.5, 6)
+  })
+
   it('does not lose steps to float drift', () => {
     const s = playing()
     for (let i = 0; i < 60; i++) tick(s, 1 / 60)

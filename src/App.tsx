@@ -19,6 +19,7 @@ function App() {
             showComplete={game.showComplete}
             onOpenSkills={game.openTree}
             onToggleCollect={game.toggleCollect}
+            onBoost={game.activateTimeBoost}
             onFollowCamera={game.followCamera}
             onNextLevel={game.goNextLevel}
             onDismissComplete={game.dismissComplete}
