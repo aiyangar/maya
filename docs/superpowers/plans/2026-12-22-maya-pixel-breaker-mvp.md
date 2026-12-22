@@ -215,9 +215,9 @@
 **Interfaces:**
 - Produces: `serialize(s: GameState): string`, `deserialize(raw: string): GameState | null`, `saveGame(s, storage: Storage = localStorage): void`, `loadGame(storage: Storage = localStorage): GameState | null`. Typed arrays encoded as base64; payload includes `version: SAVE_VERSION`.
 
-- [ ] **Step 1: Failing tests:** round-trip of a mid-level state (balls in flight, rng state, partial hits, revealed cells) is deep-equal and continuing `tick` on both yields identical events; garbage string, valid JSON of wrong shape, and `version: 0` → `null` (Review Focus 4); `loadGame` on empty in-memory `Storage` stub → `null`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(persistence): versioned localStorage autosave`.
+- [x] **Step 1: Failing tests:** round-trip of a mid-level state (balls in flight, rng state, partial hits, revealed cells) is deep-equal and continuing `tick` on both yields identical events; garbage string, valid JSON of wrong shape, and `version: 0` → `null` (Review Focus 4); `loadGame` on empty in-memory `Storage` stub → `null`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(persistence): versioned localStorage autosave`.
 
 ### Task 9: Audio
 
