@@ -228,10 +228,10 @@
 **Interfaces:**
 - Produces: `lydianFrequency(colour: number): number`; `class VoiceLimiter { constructor(maxVoices: number, minIntervalS: number); tryAcquire(noteKey: string, now: number, durationS: number): boolean }`; `createSynth(): { resume(): Promise<void>; play(e: GameEvent): void }` (consumes `GameEvent`).
 
-- [ ] **Step 1: Failing tests:** frequencies for 1..7 = 261.63, 293.66, 329.63, 369.99, 392.00, 440.00, 493.88 (±0.01); limiter: 12 distinct notes at t=0 accepted, 13th rejected; same note twice within 0.04 s → second rejected, at 0.05 s accepted; voices free after their duration (Review Focus 3).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** Synth: one `AudioContext`, master `DynamicsCompressorNode` → gain 0.5. `break`: triangle + soft sine octave, attack 5 ms, decay ~0.6 s. `hit`/`drop`: sine, gain ×0.35, decay ~0.15 s, lowpass 1.2 kHz. `white`: C3 sine, very soft, 0.1 s. `golden`: C4–E4–F#4–B4 stacked, slow 2 s decay. `silver`: high B5+F#6 chime. `edge`: silent. All routed through `VoiceLimiter` keyed by note name.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(audio): Lydian synth with voice limiting`.
+- [x] **Step 1: Failing tests:** frequencies for 1..7 = 261.63, 293.66, 329.63, 369.99, 392.00, 440.00, 493.88 (±0.01); limiter: 12 distinct notes at t=0 accepted, 13th rejected; same note twice within 0.04 s → second rejected, at 0.05 s accepted; voices free after their duration (Review Focus 3).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** Synth: one `AudioContext`, master `DynamicsCompressorNode` → gain 0.5. `break`: triangle + soft sine octave, attack 5 ms, decay ~0.6 s. `hit`/`drop`: sine, gain ×0.35, decay ~0.15 s, lowpass 1.2 kHz. `white`: C3 sine, very soft, 0.1 s. `golden`: C4–E4–F#4–B4 stacked, slow 2 s decay. `silver`: high B5+F#6 chime. `edge`: silent. All routed through `VoiceLimiter` keyed by note name.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(audio): Lydian synth with voice limiting`.
 
 ### Task 10: Camera and board renderer
 
