@@ -52,11 +52,11 @@
 ### Task 3: Node-graph tree screen
 
 **Files:** Rewrite `src/ui/SkillTree.tsx` (+ small `src/ui/treeLayout.ts` pure helper with a test), touch `src/ui/useGame.ts` / `src/App.tsx` only as needed.
-- [ ] **Step 1: Failing test** for `treeLayout(nodes)`: returns node boxes (one per level for tracks: V1 nearest the ball, V4 farthest; F1 nearest below) and edges (ball↔ball chain, ball→V1→…→V4, ball→F1→…→F4, Recoger→Acelerar) with integer grid coordinates; deterministic.
-- [ ] **Step 2: Implement** the screen: two trunks (General left, Bolitas right) on an SVG/absolute grid, square icon nodes (ball colour dot; ↑ Velocidad, ✦ Fuerza, level digit), lines between nodes, states owned (gold border) / buyable (light border) / locked (dimmed). Clicking a node selects it; right panel shows name, `describe(next level)`, `[n/4]` or "Comprada", cost and "Comprar" (disabled if locked or unaffordable). Keep "Cerrar"/Escape, coins display, in-game pause.
-- [ ] **Step 3:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
+- [x] **Step 1: Failing test** for `treeLayout(nodes)`: returns node boxes (one per level for tracks: V1 nearest the ball, V4 farthest; F1 nearest below) and edges (ball↔ball chain, ball→V1→…→V4, ball→F1→…→F4, Recoger→Acelerar) with integer grid coordinates; deterministic.
+- [x] **Step 2: Implement** the screen: two trunks (General left, Bolitas right) on an SVG/absolute grid, square icon nodes (ball colour dot; ↑ Velocidad, ✦ Fuerza, level digit), lines between nodes, states owned (gold border) / buyable (light border) / locked (dimmed). Clicking a node selects it; right panel shows name, `describe(next level)`, `[n/4]` or "Comprada", cost and "Comprar" (disabled if locked or unaffordable). Keep "Cerrar"/Escape, coins display, in-game pause.
+- [x] **Step 3:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
 - [ ] **Step 4:** Controller browser check (fresh dev server): layout matches the spec diagram, buying walks levels, locked nodes refuse, panel updates.
-- [ ] **Step 5: Commit** `feat(ui): node-graph skill tree with two trunks and detail panel`.
+- [x] **Step 5: Commit** `feat(ui): node-graph skill tree with two trunks and detail panel`.
 
 ### Task 4: Close out
 - [ ] Whole-branch review, push, PR to develop. Merges only with user confirmation.
