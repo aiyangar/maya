@@ -103,9 +103,9 @@
 **Files:** Modify `src/physics/ball.ts` (`Ball.damage`), `src/physics/step.ts` (use `ball.damage`), `src/core/game.ts`, `src/core/skills.ts` (deliver redStrength, redSpeed); tests.
 
 **Interfaces:** launch sets red `damage = redStrength`, speed `BALL_SPEED × redSpeed`; `buySkill` for redStrength/redSpeed updates red balls already flying (damage; velocity rescaled keeping direction).
-- [ ] **Step 1: Failing tests:** launched red ball damage/speed follow levels; buying Velocidad mid-level rescales existing red balls' |v| and preserves direction (Review Focus 5); a red ball with damage 3 drops 3 colours on a revealed cell.
-- [ ] **Step 2–4:** RED → implement → GREEN (prediction still uses balls' own damage, no game-state coupling).
-- [ ] **Step 5: Commit** `feat: red ball strength and speed upgrades`.
+- [x] **Step 1: Failing tests:** launched red ball damage/speed follow levels; buying Velocidad mid-level rescales existing red balls' |v| and preserves direction (Review Focus 5); a red ball with damage 3 drops 3 colours on a revealed cell.
+- [x] **Step 2–4:** RED → implement → GREEN (prediction still uses balls' own damage, no game-state coupling).
+- [x] **Step 5: Commit** `feat: red ball strength and speed upgrades`.
 
 ### Task 8: Piercing physics (`feature/piercing-ball`)
 
