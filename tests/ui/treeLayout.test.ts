@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buy, defaultSkills } from '../../src/core/skills'
-import { boxState, treeLayout } from '../../src/ui/treeLayout'
+import { boxState, panelFor, treeLayout } from '../../src/ui/treeLayout'
 
 describe('treeLayout', () => {
   const { boxes, edges } = treeLayout()
@@ -101,5 +101,50 @@ describe('boxState', () => {
     expect(boxState(box('speed:piercing:2'), s)).toBe('owned')
     expect(boxState(box('speed:piercing:3'), s)).toBe('buyable')
     expect(boxState(box('speed:piercing:4'), s)).toBe('locked')
+  })
+})
+
+describe('panelFor', () => {
+  const { boxes } = treeLayout()
+  const box = (key: string) => boxes.find((b) => b.key === key)!
+  const at = (level: number) => {
+    let s = defaultSkills()
+    for (let i = 0; i < level; i++) s = buy(s, 'speed:red')
+    return s
+  }
+
+  it('shows the next level as buyable', () => {
+    const p = panelFor(at(0), 100, box('speed:red:1'))
+    expect(p).toMatchObject({ title: 'Velocidad 1 · Bolita básica', cost: 5, buyId: 'speed:red', status: '[0/4]' })
+  })
+
+  it('shows a future box as its own level, not buyable', () => {
+    const p = panelFor(at(0), 1000, box('speed:red:3'))
+    expect(p).toMatchObject({
+      title: 'Velocidad 3 · Bolita básica',
+      status: 'Requiere Velocidad 2',
+      cost: 20,
+      buyId: null,
+    })
+    expect(p.description).toBe('Se mueve ×3,25')
+  })
+
+  it('shows an owned level as Comprada', () => {
+    const p = panelFor(at(2), 1000, box('speed:red:1'))
+    expect(p).toMatchObject({ title: 'Velocidad 1 · Bolita básica', status: 'Comprada', cost: null, buyId: null })
+  })
+
+  it('shows the max level box as Comprada when maxed', () => {
+    expect(panelFor(at(4), 1000, box('speed:red:4'))).toMatchObject({ status: 'Comprada', buyId: null })
+  })
+
+  it('reports the lock and disables buying while the ball is locked', () => {
+    const p = panelFor(defaultSkills(), 1000, box('strength:piercing:1'))
+    expect(p.lock).toMatch(/^Bloqueada/)
+    expect(p.buyId).toBeNull()
+  })
+
+  it('disables buying without enough coins', () => {
+    expect(panelFor(at(0), 4, box('speed:red:1')).buyId).toBeNull()
   })
 })

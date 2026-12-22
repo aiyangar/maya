@@ -1,6 +1,8 @@
+import { CONFIG } from './config'
+
 export type BallKindId = 'red' | 'piercing' | 'explosive'
 
-type Track = 'speed' | 'strength'
+export type Track = 'speed' | 'strength'
 
 type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive'
 
@@ -43,7 +45,7 @@ const TRACK_COSTS: Record<BallKindId, number[]> = {
 
 function describeStrength(kind: BallKindId, level: number): string {
   const mult = fmtNum(levelMultiplier(level))
-  if (kind === 'piercing') return `Fuerza ${fmtNum(2 + 0.75 * level)}`
+  if (kind === 'piercing') return `Fuerza ${fmtNum((CONFIG.PIERCING_STRENGTH + CONFIG.PIERCING_STRENGTH_PER_LEVEL * level) / CONFIG.QUARTERS_PER_STAGE)}`
   if (kind === 'explosive') return `Cada celda de la explosión baja ${mult} colores`
   return `Baja ${mult} colores por golpe`
 }
@@ -128,9 +130,10 @@ export function cloneSkills(s: SkillState): SkillState {
   return { ...s, speed: { ...s.speed }, strength: { ...s.strength } }
 }
 
-function parseTrack(id: NodeId): [Track, BallKindId] | null {
-  const [track, kind] = id.split(':')
-  return kind ? [track as Track, kind as BallKindId] : null
+export function trackOf(id: NodeId): { track: Track; ball: BallKindId } | null {
+  const sep = id.indexOf(':')
+  if (sep < 0) return null
+  return { track: id.slice(0, sep) as Track, ball: id.slice(sep + 1) as BallKindId }
 }
 
 function nodeFor(id: NodeId): SkillNode {
@@ -138,8 +141,8 @@ function nodeFor(id: NodeId): SkillNode {
 }
 
 export function nodeLevel(s: SkillState, id: NodeId): number {
-  const t = parseTrack(id)
-  if (t) return s[t[0]][t[1]]
+  const t = trackOf(id)
+  if (t) return s[t.track][t.ball]
   return s[id as FlagId] ? 1 : 0
 }
 
@@ -162,8 +165,8 @@ export function canBuy(s: SkillState, id: NodeId, coins: number): boolean {
 
 export function buy(s: SkillState, id: NodeId): SkillState {
   const next = cloneSkills(s)
-  const t = parseTrack(id)
-  if (t) next[t[0]][t[1]] += 1
+  const t = trackOf(id)
+  if (t) next[t.track][t.ball] += 1
   else next[id as FlagId] = true
   return next
 }

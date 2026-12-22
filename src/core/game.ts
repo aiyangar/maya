@@ -10,7 +10,7 @@ import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
-import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost } from './skills'
+import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost, trackOf } from './skills'
 import type { NodeId, SkillState } from './skills'
 import type { Rng } from './rng'
 import type { Board } from './types'
@@ -193,8 +193,9 @@ export function buySkill(s: GameState, id: NodeId): boolean {
   if (!canBuy(s.skills, id, s.coins)) return false
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
-  const [track, kind] = id.split(':') as [string, BallKind | undefined]
-  if (kind === undefined) return true
+  const t = trackOf(id)
+  if (!t) return true
+  const { track, ball: kind } = t
   for (const b of s.balls) {
     if (b.kind !== kind) continue
     if (track === 'strength') {

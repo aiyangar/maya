@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { SKILL_NODES, canBuy, isUnlocked, maxLevel, nextCost, nodeLevel } from '../core/skills'
+import { trackOf } from '../core/skills'
 import type { BallKindId, NodeId, SkillNode, SkillState } from '../core/skills'
-import { boxState, treeLayout } from './treeLayout'
+import { boxState, panelFor, treeLayout } from './treeLayout'
 import type { Box, BoxState, Edge } from './treeLayout'
 
 const fmt = (n: number) => n.toLocaleString('es')
@@ -12,13 +12,6 @@ const button =
 
 const GOLD = '#f5c542'
 const BALL_COLOR: Record<BallKindId, string> = { red: '#e0503e', piercing: '#cfe3ff', explosive: '#ffb347' }
-const BALL_TITLE: Record<BallKindId, string> = {
-  red: 'Bolita básica',
-  piercing: 'Bolita penetrante',
-  explosive: 'Bolita explosiva',
-}
-const RED_DESCRIPTION = 'Tu bolita de siempre. Rebota y baja colores.'
-const TRACK_LABEL = { speed: 'Velocidad', strength: 'Fuerza' } as const
 const TRACK_MARK = { speed: '↑', strength: '✦' } as const
 const GENERAL_ICON: Partial<Record<NodeId, string>> = { collect: '↩', timeBoost: '»' }
 
@@ -39,56 +32,14 @@ const gridVars = {
   '--box': 'calc(var(--row) * 0.8)',
 } as CSSProperties
 
-const nodeById = (id: NodeId) => SKILL_NODES.find((n) => n.id === id)!
-
 function ballOf(box: Box): BallKindId | null {
   if (box.node === 'red' || box.node === 'piercing' || box.node === 'explosive') return box.node
-  const kind = box.node.split(':')[1]
-  return kind ? (kind as BallKindId) : null
-}
-
-function trackOf(box: Box): keyof typeof TRACK_LABEL | null {
-  const track = box.node.split(':')[0]
-  return track === 'speed' || track === 'strength' ? track : null
-}
-
-type Detail = { title: string; description: string; status: string; lock: string | null; cost: number | null }
-
-function detailFor(box: Box, skills: SkillState): Detail {
-  if (box.node === 'red') {
-    return { title: BALL_TITLE.red, description: RED_DESCRIPTION, status: 'Comprada', lock: null, cost: null }
-  }
-  const node = nodeById(box.node)
-  const level = nodeLevel(skills, node.id)
-  const max = maxLevel(node.id)
-  const cost = nextCost(skills, node.id)
-  const unlocked = isUnlocked(skills, node.id)
-  const lock =
-    cost !== null && !unlocked ? `Bloqueada: requiere ${node.requires.map((r) => nodeById(r).name).join(', ')}` : null
-  const track = trackOf(box)
-  const ball = ballOf(box)
-  if (track && ball) {
-    const shown = Math.min(level + 1, max)
-    return {
-      title: `${TRACK_LABEL[track]} ${shown} · ${BALL_TITLE[ball]}`,
-      description: node.describe(shown),
-      status: cost === null ? `[${level}/${max}] · Máximo` : `[${level}/${max}]`,
-      lock,
-      cost,
-    }
-  }
-  return {
-    title: node.name,
-    description: node.describe(1),
-    status: level > 0 ? 'Comprada' : unlocked ? 'Disponible' : '',
-    lock,
-    cost,
-  }
+  return trackOf(box.node)?.ball ?? null
 }
 
 function BoxIcon({ box }: { box: Box }) {
   const ball = ballOf(box)
-  const track = trackOf(box)
+  const track = box.node === 'red' ? null : (trackOf(box.node)?.track ?? null)
   if (!ball) return <span className="text-lg text-white/80">{GENERAL_ICON[box.node as NodeId] ?? '•'}</span>
   if (!track) {
     return <span className="h-[45%] w-[45%] rounded-full" style={{ background: BALL_COLOR[ball] }} />
@@ -111,6 +62,7 @@ function Trunk({
   boxes,
   edges,
   skills,
+  coins,
   selected,
   onSelect,
 }: {
@@ -118,6 +70,7 @@ function Trunk({
   boxes: Box[]
   edges: Edge[]
   skills: SkillState
+  coins: number
   selected: string
   onSelect(key: string): void
 }) {
@@ -174,7 +127,7 @@ function Trunk({
               }}
             >
               <button
-                aria-label={detailFor(b, skills).title}
+                aria-label={panelFor(skills, coins, b).title}
                 aria-pressed={isSelected}
                 onClick={() => onSelect(b.key)}
                 className={`relative flex h-(--box) w-(--box) items-center justify-center rounded-lg border-2 bg-[#121a18] transition ${STATE_CLASS[state]} ${
@@ -202,20 +155,19 @@ function DetailPanel({
   skills: SkillState
   onBuy(id: NodeId): void
 }) {
-  const d = detailFor(box, skills)
-  const id = box.node === 'red' ? null : box.node
+  const d = panelFor(skills, coins, box)
   return (
     <aside className="flex w-full flex-col gap-3 rounded-lg bg-black/45 p-4 text-sm lg:w-[280px] lg:shrink-0">
       <h3 className="text-base text-white/90">{d.title}</h3>
       <p className="text-white/65">{d.description}</p>
       {d.status && <span className="tabular-nums text-amber-200/80">{d.status}</span>}
       {d.lock && <span className="text-white/50">{d.lock}</span>}
-      {id && d.cost !== null && (
+      {d.cost !== null && (
         <>
           <span className="text-white/60">
             Costo: <span className="tabular-nums text-white/90">{fmt(d.cost)} monedas</span>
           </span>
-          <button className={button} disabled={!canBuy(skills, id, coins)} onClick={() => onBuy(id)}>
+          <button className={button} disabled={d.buyId === null} onClick={() => d.buyId && onBuy(d.buyId)}>
             Comprar ({fmt(d.cost)} monedas)
           </button>
         </>
@@ -272,6 +224,7 @@ export function SkillTree({ coins, skills, onBuy, onClose }: SkillTreeProps) {
                   boxes={trunkBoxes}
                   edges={edges.filter((e) => keys.has(e.from) && keys.has(e.to))}
                   skills={skills}
+                  coins={coins}
                   selected={selected}
                   onSelect={setSelected}
                 />
