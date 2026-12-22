@@ -82,7 +82,15 @@ const seer: BallBehavior = {
   blasts: false,
   antiLock: true,
   onContact(ball, board, x, y) {
-    const sight = { radius: ball.sight, revealed: revealRadius(board, x, y, ball.sight) }
+    const i = idx(board, x, y)
+    const hiddenGolden = board.kind[i] === Cell.Golden && board.revealed[i] === 0
+    let revealed = revealRadius(board, x, y, ball.sight)
+    // The golden breaks only on a hit after its reveal hit (the ceremony predicts that second hit).
+    if (hiddenGolden) {
+      board.revealed[i] = 0
+      revealed = revealed.filter((r) => r !== i)
+    }
+    const sight = { radius: ball.sight, revealed }
     return { hits: [{ ...hitCell(board, x, y, ball.damage), sight }], pass: false }
   },
 }

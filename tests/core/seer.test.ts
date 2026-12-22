@@ -78,15 +78,35 @@ describe('seer ball: reveal before hit', () => {
     expect(s.board.kind[g]).toBe(Cell.Empty)
   })
 
-  it('reveals and breaks a hidden golden it hits directly in the same contact', () => {
+  it('only reveals a hidden golden it hits directly; the next direct hit breaks it', () => {
     const s = playing()
     setCell(s, 12, 10, Cell.Golden)
+    setCell(s, 14, 10, Cell.Silver)
+    seer(s, 10, 10, 0)
+    const first = stepUntil(s, hasSight)
+    const g = idx(s.board, 12, 10)
+    expect(first.filter((e) => e.type === 'goldenRevealed')).toEqual([{ type: 'goldenRevealed', x: 12, y: 10 }])
+    expect(first).toContainEqual({ type: 'silverRevealed', x: 14, y: 10 })
+    expect(first.some((e) => e.type === 'golden' || e.type === 'levelComplete')).toBe(false)
+    expect([s.board.kind[g], s.board.revealed[g], s.board.hits[g]]).toEqual([Cell.Golden, 1, 0])
+    expect(s.goldenFound).toBe(false)
+
+    const second = stepUntil(s, (ev) => ev.some((e) => e.type === 'golden'))
+    expect(second).toContainEqual({ type: 'golden', x: 12, y: 10 })
+    expect(second).toContainEqual({ type: 'levelComplete' })
+    expect(second.some((e) => e.type === 'goldenRevealed')).toBe(false)
+    expect(s.board.kind[g]).toBe(Cell.Empty)
+  })
+
+  it('reveals and breaks a hidden silver it hits directly in the same contact', () => {
+    const s = playing()
+    setCell(s, 12, 10, Cell.Silver)
     seer(s, 10, 10, 0)
     const events = stepUntil(s, hasSight)
     const types = events.map((e) => e.type)
-    expect(types).toContain('goldenRevealed')
-    expect(types.indexOf('goldenRevealed')).toBeLessThan(types.indexOf('golden'))
-    expect(s.goldenFound).toBe(true)
+    expect(types.indexOf('silverRevealed')).toBeLessThan(types.indexOf('silver'))
+    expect(s.coins).toBe(1)
+    expect(s.board.kind[idx(s.board, 12, 10)]).toBe(Cell.Empty)
   })
 
   it('emits glyphRevealed for a white piece that lies fully inside the radius', () => {

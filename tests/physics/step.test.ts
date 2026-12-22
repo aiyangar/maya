@@ -776,6 +776,17 @@ describe('seer ball', () => {
     expect(BEHAVIORS.seer.antiLock).toBe(true)
   })
 
+  it('leaves a hidden golden contact to its own reveal hit, out of the sight list', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 55, 50, Cell.Golden)
+    setCell(board, 55, 52, Cell.Red)
+    const contact = BEHAVIORS.seer.onContact(seerBall(1, 50, 50, 0), board, 55, 50)
+    const [hit] = contact.hits
+    expect(hit.result).toMatchObject({ outcome: 'goldenRevealed', firstReveal: true })
+    expect(hit.sight!.revealed).toEqual([idx(board, 55, 52)])
+    expect([board.kind[idx(board, 55, 50)], board.revealed[idx(board, 55, 50)]]).toEqual([Cell.Golden, 1])
+  })
+
   it('bounces back like the basic ball and carries the sight on its collision', () => {
     const board = createBoard(CONFIG.BOARD_SIZE)
     setCell(board, 55, 50, Cell.Red)
