@@ -69,10 +69,10 @@
 **Files:** Modify `src/core/game.ts`, `src/core/config.ts` (`COLLECT_COOLDOWN_S: 10`), `src/ui/input.ts`, `src/ui/GameCanvas.tsx`, `src/ui/useGame.ts`, `src/ui/Hud.tsx`; tests.
 
 **Interfaces:** `collectRandomBall(s: GameState, nowReal: number): number | null` (returns removed ball id; requires playing, skill owned, `nowReal >= s.collectReadyAtReal`, ≥1 ball; picks with `nextInt(s.rng, n)`; tray +1; `collectReadyAtReal = nowReal + 10`). Remove the old targeted `collectBall`, `armedCollect` ball-under-pointer flow and `classifyPointerDown`'s `'collect'` action.
-- [ ] **Step 1: Failing tests:** random collect removes exactly one ball and adds one to tray; refused before cooldown, without skill, with no balls; deterministic with seed; cooldown is in the supplied real clock (tick advancing game time does not shorten it).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** core; UI: Recoger button toggles "selected"; while selected, `contextmenu`/right-button pointerdown on the canvas triggers `collectRandomBall(state, performance.now()/1000)` and deselects; on touch devices tapping the selected button again triggers it. HUD shows real-time cooldown.
-- [ ] **Step 4: Run** `pnpm test && pnpm typecheck && pnpm lint` → PASS.
-- [ ] **Step 5: Commit** `feat: Recoger takes a random ball with a 10 s real-time cooldown`.
+- [x] **Step 1: Failing tests:** random collect removes exactly one ball and adds one to tray; refused before cooldown, without skill, with no balls; deterministic with seed; cooldown is in the supplied real clock (tick advancing game time does not shorten it).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** core; UI: Recoger button toggles "selected"; while selected, `contextmenu`/right-button pointerdown on the canvas triggers `collectRandomBall(state, performance.now()/1000)` and deselects; on touch devices tapping the selected button again triggers it. HUD shows real-time cooldown.
+- [x] **Step 4: Run** `pnpm test && pnpm typecheck && pnpm lint` → PASS.
+- [x] **Step 5: Commit** `feat: Recoger takes a random ball with a 10 s real-time cooldown`.
 
 ### Task 4: Skill tree screen (`feature/skill-tree`)
 

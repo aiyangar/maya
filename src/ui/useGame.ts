@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSynth } from '../audio/synth'
 import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
-import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../core/game'
+import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
 import { sameSkills } from '../core/skills'
 import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
@@ -37,6 +37,10 @@ const SNAPSHOT_INTERVAL_S = 0.1
 const IMPORTANT_EVENTS = new Set<GameEvent['type']>(['levelComplete', 'ballEarned', 'silver', 'mine'])
 const CEREMONY_CAMERA_SPEEDUP = 2
 
+function nowReal(): number {
+  return performance.now() / 1000
+}
+
 function cameraTarget(s: GameState, viewW: number, viewH: number): CameraTarget {
   const open = s.phase === 'playing' ? openBounds(s.board) : null
   return open ? fitBounds(open, viewW, viewH, 6) : fitBounds(WHOLE_BOARD, viewW, viewH, 2)
@@ -48,6 +52,7 @@ function takeSnapshot(
   cameraManual: boolean,
   armedCollect: boolean,
   locked: boolean,
+  nowReal: number,
 ): HudSnapshot {
   return {
     level: s.level,
@@ -57,7 +62,7 @@ function takeSnapshot(
     coins: s.coins,
     tray: s.tray,
     collectOwned: s.skills.collect,
-    collectCooldown: Math.ceil(Math.max(0, s.collectReadyAt - s.time)),
+    collectCooldown: Math.ceil(Math.max(0, s.collectReadyAtReal - nowReal)),
     armedCollect,
     cameraManual,
     goldenFound: s.goldenFound,
@@ -93,7 +98,7 @@ export function useGame() {
   const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
-    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false),
+    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false, nowReal()),
   )
   const [showComplete, setShowComplete] = useState(false)
 
@@ -118,11 +123,11 @@ export function useGame() {
 
   const refreshHud = useCallback(() => {
     const s = stateRef.current
-    if (armedRef.current && (s.phase !== 'playing' || s.time < s.collectReadyAt)) armedRef.current = false
+    if (armedRef.current && (s.phase !== 'playing' || nowReal() < s.collectReadyAtReal)) armedRef.current = false
     const c = ceremonyRef.current
     const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
     const total = progressRef.current.lifetimeScore + s.stats.score - creditedRef.current
-    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked())
+    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked(), nowReal())
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
   }, [ceremonyRef, isLocked])
 
@@ -249,14 +254,11 @@ export function useGame() {
     [refreshHud],
   )
 
-  const collect = useCallback(
-    (ballId: number) => {
-      collectBall(stateRef.current, ballId)
-      armedRef.current = false
-      refreshHud()
-    },
-    [refreshHud],
-  )
+  const collectRandom = useCallback(() => {
+    collectRandomBall(stateRef.current, nowReal())
+    armedRef.current = false
+    refreshHud()
+  }, [refreshHud])
 
   const buyCollect = useCallback(() => {
     buySkill(stateRef.current, 'collect')
@@ -265,9 +267,13 @@ export function useGame() {
   }, [syncWallet, refreshHud])
 
   const toggleCollect = useCallback(() => {
+    if (armedRef.current && window.matchMedia('(pointer: coarse)').matches) {
+      collectRandom()
+      return
+    }
     armedRef.current = !armedRef.current
     refreshHud()
-  }, [refreshHud])
+  }, [collectRandom, refreshHud])
 
   const followCamera = useCallback(() => {
     cameraRef.current = { ...cameraRef.current, mode: 'auto' }
@@ -329,7 +335,7 @@ export function useGame() {
     setCamera,
     placeMineAt,
     launch,
-    collect,
+    collectRandom,
     buyCollect,
     toggleCollect,
     followCamera,

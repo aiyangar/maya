@@ -8,7 +8,7 @@ import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordHit } from './progress'
 import type { LevelStats } from './progress'
-import { createRng } from './rng'
+import { createRng, nextInt } from './rng'
 import { buy, canBuy, defaultSkills, nextCost } from './skills'
 import type { SkillId, SkillState } from './skills'
 import type { Rng } from './rng'
@@ -26,7 +26,7 @@ export type GameState = {
   stats: LevelStats
   coins: number
   skills: SkillState
-  collectReadyAt: number
+  collectReadyAtReal: number
   time: number
   accumulator: number
   goldenFound: boolean
@@ -51,7 +51,7 @@ export function newGame(
     stats: createLevelStats(),
     coins: carry?.coins ?? 0,
     skills: carry ? { ...carry.skills } : defaultSkills(),
-    collectReadyAt: 0,
+    collectReadyAtReal: 0,
     time: 0,
     accumulator: 0,
     goldenFound: false,
@@ -162,12 +162,11 @@ export function buySkill(s: GameState, id: SkillId): boolean {
   return true
 }
 
-export function collectBall(s: GameState, ballId: number): boolean {
-  if (s.phase !== 'playing' || !s.skills.collect || s.time < s.collectReadyAt) return false
-  const at = s.balls.findIndex((b) => b.id === ballId)
-  if (at === -1) return false
-  s.balls.splice(at, 1)
+export function collectRandomBall(s: GameState, nowReal: number): number | null {
+  if (s.phase !== 'playing' || !s.skills.collect || nowReal < s.collectReadyAtReal) return null
+  if (s.balls.length === 0) return null
+  const [ball] = s.balls.splice(nextInt(s.rng, s.balls.length), 1)
   s.tray += 1
-  s.collectReadyAt = s.time + CONFIG.COLLECT_COOLDOWN_S
-  return true
+  s.collectReadyAtReal = nowReal + CONFIG.COLLECT_COOLDOWN_S
+  return ball.id
 }

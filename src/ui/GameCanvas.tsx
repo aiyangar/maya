@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { panBy, screenToCell, zoomAt } from '../render/camera'
-import { aimAngle, classifyPointerDown, nearestBall } from './input'
+import { aimAngle, classifyPointerDown } from './input'
 import type { Point } from './input'
 import type { GameController } from './useGame'
 
-const COLLECT_REACH_CELLS = 1
 const MIN_LAUNCH_DRAG_CELLS = 0.5
 const WHEEL_ZOOM_RATE = 0.0015
 
@@ -66,6 +65,11 @@ export function GameCanvas({ game }: { game: GameController }) {
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     game.resumeAudio()
     if (game.isLocked()) return
+    if (e.button === 2) {
+      e.preventDefault()
+      if (game.armedRef.current) game.collectRandom()
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = toBuffer(e.clientX, e.clientY)
     pointers.current.set(e.pointerId, p)
@@ -80,14 +84,9 @@ export function GameCanvas({ game }: { game: GameController }) {
     const world = toWorld(p)
     const cell = { x: Math.floor(world.x), y: Math.floor(world.y) }
     const s = game.stateRef.current
-    const ballAt = nearestBall(s.balls, world.x, world.y, COLLECT_REACH_CELLS)
-    switch (classifyPointerDown(s, cell, game.armedRef.current, ballAt)) {
+    switch (classifyPointerDown(s, cell)) {
       case 'mine':
         game.placeMineAt(cell.x, cell.y)
-        gesture.current = { kind: 'none' }
-        break
-      case 'collect':
-        game.collect(ballAt!)
         gesture.current = { kind: 'none' }
         break
       case 'aim':
