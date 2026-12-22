@@ -3,8 +3,8 @@ import type { Camera } from '../../src/render/camera'
 import { CONFIG } from '../../src/core/config'
 import { createCeremony, onGoldenBroken, startCeremony, stepCeremony } from '../../src/ui/ceremony'
 import type { Ceremony } from '../../src/ui/ceremony'
-import { BLAST_DURATION_S, BURST_DURATION_S, SIGHT_DURATION_S } from '../../src/render/renderer'
-import { MAX_BLASTS, MAX_SIGHTS, addBlast, addSight, ageBlasts, ageSights, ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
+import { BLAST_DURATION_S, BOLT_DURATION_S, BURST_DURATION_S, SIGHT_DURATION_S, boltPoints } from '../../src/render/renderer'
+import { MAX_BLASTS, MAX_BOLTS, MAX_SIGHTS, addBlast, addBolt, addSight, ageBlasts, ageBolts, ageSights, ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
 
 const manualCam: Camera = { cx: 5, cy: 6, zoom: 7, mode: 'manual' }
 const autoCam: Camera = { cx: 30, cy: 40, zoom: 3, mode: 'auto' }
@@ -141,5 +141,57 @@ describe('sight rings', () => {
   it('ignores other events', () => {
     const rings = [{ x: 1, y: 1, radius: 5, age: 0 }]
     expect(addSight(rings, { type: 'blast', x: 3, y: 4 })).toBe(rings)
+  })
+})
+
+describe('bolt fx', () => {
+  const ev = (i: number) => ({ type: 'bolt' as const, fromX: i, fromY: 2, toX: i + 3.5, toY: 4.5 })
+
+  it('lasts 0.2 s', () => {
+    expect(BOLT_DURATION_S).toBe(0.2)
+  })
+
+  it('ages every bolt and drops the expired ones', () => {
+    const bolts = [
+      { fromX: 1, fromY: 2, toX: 3, toY: 4, age: 0 },
+      { fromX: 1, fromY: 2, toX: 5, toY: 6, age: BOLT_DURATION_S - 0.01 },
+    ]
+    expect(ageBolts(bolts, 0.05)).toEqual([{ fromX: 1, fromY: 2, toX: 3, toY: 4, age: 0.05 }])
+  })
+
+  it('adds one bolt per event and keeps only the newest MAX_BOLTS', () => {
+    expect(addBolt([], ev(1))).toEqual([{ fromX: 1, fromY: 2, toX: 4.5, toY: 4.5, age: 0 }])
+    let bolts = addBolt([], ev(0))
+    for (let i = 1; i < MAX_BOLTS + 3; i++) bolts = addBolt(bolts, ev(i))
+    expect(bolts).toHaveLength(MAX_BOLTS)
+    expect(bolts[bolts.length - 1].fromX).toBe(MAX_BOLTS + 2)
+    expect(MAX_BOLTS).toBe(24)
+  })
+
+  it('ignores other events', () => {
+    const bolts = [{ fromX: 1, fromY: 1, toX: 2, toY: 2, age: 0 }]
+    expect(addBolt(bolts, { type: 'blast', x: 3, y: 4 })).toBe(bolts)
+  })
+})
+
+describe('boltPoints', () => {
+  const bolt = { fromX: 2, fromY: 3, toX: 10.5, toY: 7.5 }
+
+  it('is deterministic and runs from the ball to the target with 5 to 7 jittered inner points', () => {
+    const pts = boltPoints(bolt)
+    expect(boltPoints(bolt)).toEqual(pts)
+    expect(pts[0]).toEqual({ x: 2, y: 3 })
+    expect(pts[pts.length - 1]).toEqual({ x: 10.5, y: 7.5 })
+    expect(pts.length - 2).toBeGreaterThanOrEqual(5)
+    expect(pts.length - 2).toBeLessThanOrEqual(7)
+  })
+
+  it('actually zigzags off the straight line', () => {
+    const pts = boltPoints(bolt)
+    const dx = bolt.toX - bolt.fromX
+    const dy = bolt.toY - bolt.fromY
+    const len = Math.hypot(dx, dy)
+    const offsets = pts.slice(1, -1).map((p) => ((p.x - bolt.fromX) * dy - (p.y - bolt.fromY) * dx) / len)
+    expect(offsets.every((o) => Math.abs(o) > 1e-6)).toBe(true)
   })
 })

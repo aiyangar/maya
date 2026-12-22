@@ -4,8 +4,8 @@ import type { GameEvent } from '../core/events'
 import type { GameState } from '../core/game'
 import { findRevealedGolden, predictGoldenImpact } from '../core/predict'
 import type { Camera, CameraTarget } from '../render/camera'
-import { BLAST_DURATION_S, BURST_DURATION_S, SIGHT_DURATION_S } from '../render/renderer'
-import type { BlastRing, Burst, Flash, SightRing } from '../render/renderer'
+import { BLAST_DURATION_S, BOLT_DURATION_S, BURST_DURATION_S, SIGHT_DURATION_S } from '../render/renderer'
+import type { BlastRing, BoltFx, Burst, Flash, SightRing } from '../render/renderer'
 import {
   cameraOverride,
   createCeremony,
@@ -73,6 +73,19 @@ export function addSight(rings: SightRing[], e: GameEvent): SightRing[] {
   return next.length > MAX_SIGHTS ? next.slice(next.length - MAX_SIGHTS) : next
 }
 
+export const MAX_BOLTS = 24
+
+export function ageBolts(bolts: BoltFx[], dtReal: number): BoltFx[] {
+  if (bolts.length === 0) return bolts
+  return bolts.map((b) => ({ ...b, age: b.age + dtReal })).filter((b) => b.age < BOLT_DURATION_S)
+}
+
+export function addBolt(bolts: BoltFx[], e: GameEvent): BoltFx[] {
+  if (e.type !== 'bolt') return bolts
+  const next = [...bolts, { fromX: e.fromX, fromY: e.fromY, toX: e.toX, toY: e.toY, age: 0 }]
+  return next.length > MAX_BOLTS ? next.slice(next.length - MAX_BOLTS) : next
+}
+
 export type CeremonyStep = { phaseChanged: boolean; restore: Camera | null; showComplete: boolean }
 
 export function useCeremony() {
@@ -81,6 +94,7 @@ export function useCeremony() {
   const flashRef = useRef<Flash | null>(null)
   const blastsRef = useRef<BlastRing[]>([])
   const sightsRef = useRef<SightRing[]>([])
+  const boltsRef = useRef<BoltFx[]>([])
   const pendingCompleteRef = useRef(false)
 
   const isLocked = useCallback(() => ceremonyLocked(ceremonyRef.current), [])
@@ -90,6 +104,7 @@ export function useCeremony() {
     if (flash) flashRef.current = flash
     blastsRef.current = addBlast(blastsRef.current, e)
     sightsRef.current = addSight(sightsRef.current, e)
+    boltsRef.current = addBolt(boltsRef.current, e)
     if (e.type === 'golden') {
       ceremonyRef.current = onGoldenBroken(ceremonyRef.current, { x: e.x, y: e.y }, camera)
       burstRef.current = { x: e.x, y: e.y, age: 0 }
@@ -113,6 +128,7 @@ export function useCeremony() {
     flashRef.current = ageFlash(flashRef.current, dtReal)
     blastsRef.current = ageBlasts(blastsRef.current, dtReal)
     sightsRef.current = ageSights(sightsRef.current, dtReal)
+    boltsRef.current = ageBolts(boltsRef.current, dtReal)
 
     const ended = justEnded(prev, c)
     const showComplete = ended && pendingCompleteRef.current
@@ -126,8 +142,9 @@ export function useCeremony() {
     flashRef.current = null
     blastsRef.current = []
     sightsRef.current = []
+    boltsRef.current = []
     pendingCompleteRef.current = false
   }, [])
 
-  return { ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, isLocked, handleEvent, advance, reset }
+  return { ceremonyRef, burstRef, flashRef, blastsRef, sightsRef, boltsRef, isLocked, handleEvent, advance, reset }
 }

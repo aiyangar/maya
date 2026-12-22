@@ -24,7 +24,7 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 const isMultiplier = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4
 const isTrackLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4
 
-// Fields added after v3 shipped (the rook, the seer) may be missing from older v3 saves and default instead of failing.
+// Fields added after v3 shipped (the rook, the seer, the lightning ball) may be missing from older v3 saves and default instead of failing.
 function parseTrack(v: unknown): Record<StrengthKindId, number> | null {
   if (!isObj(v)) return null
   const { red, piercing, explosive, rook = 0 } = v
@@ -35,8 +35,8 @@ function parseTrack(v: unknown): Record<StrengthKindId, number> | null {
 function parseSpeed(v: unknown): Record<BallKindId, number> | null {
   const base = parseTrack(v)
   if (!base || !isObj(v)) return null
-  const { seer = 0 } = v
-  return isTrackLevel(seer) ? { ...base, seer } : null
+  const { seer = 0, lightning = 0 } = v
+  return isTrackLevel(seer) && isTrackLevel(lightning) ? { ...base, seer, lightning } : null
 }
 
 function parseSight(v: unknown): SkillState['sight'] | null {
@@ -46,21 +46,29 @@ function parseSight(v: unknown): SkillState['sight'] | null {
   return isTrackLevel(seer) ? { seer } : null
 }
 
-type Flags = Pick<SkillState, 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook' | 'seer'>
+function parseBolts(v: unknown): SkillState['bolts'] | null {
+  if (v === undefined) return { lightning: 0 }
+  if (!isObj(v)) return null
+  const { lightning = 0 } = v
+  return isTrackLevel(lightning) ? { lightning } : null
+}
+
+type Flags = Pick<SkillState, 'collect' | 'timeBoost' | 'piercing' | 'explosive' | 'rook' | 'seer' | 'lightning'>
 
 function parseFlags(v: Record<string, unknown>): Flags | null {
-  const { collect, timeBoost, piercing, explosive, rook = false, seer = false } = v
+  const { collect, timeBoost, piercing, explosive, rook = false, seer = false, lightning = false } = v
   if (
     typeof collect !== 'boolean' ||
     typeof timeBoost !== 'boolean' ||
     typeof piercing !== 'boolean' ||
     typeof explosive !== 'boolean' ||
     typeof rook !== 'boolean' ||
-    typeof seer !== 'boolean'
+    typeof seer !== 'boolean' ||
+    typeof lightning !== 'boolean'
   ) {
     return null
   }
-  return { collect, timeBoost, piercing, explosive, rook, seer }
+  return { collect, timeBoost, piercing, explosive, rook, seer, lightning }
 }
 
 function parseSkillsV3(v: unknown): SkillState {
@@ -69,8 +77,9 @@ function parseSkillsV3(v: unknown): SkillState {
   const speed = parseSpeed(v.speed)
   const strength = parseTrack(v.strength)
   const sight = parseSight(v.sight)
-  if (!flags || !speed || !strength || !sight) return defaultSkills()
-  return { ...flags, speed, strength, sight }
+  const bolts = parseBolts(v.bolts)
+  if (!flags || !speed || !strength || !sight || !bolts) return defaultSkills()
+  return { ...flags, speed, strength, sight, bolts }
 }
 
 function parseSkillsV2(v: unknown): SkillState {
@@ -83,6 +92,7 @@ function parseSkillsV2(v: unknown): SkillState {
     speed: { ...d.speed, red: v.redSpeed - 1 },
     strength: { ...d.strength, red: v.redStrength - 1 },
     sight: d.sight,
+    bolts: d.bolts,
   }
 }
 

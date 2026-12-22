@@ -8,3 +8,4 @@ export type GameEvent =
   | { type: 'blast'; x: number; y: number }
   | { type: 'glyphRevealed'; cells: number[] }
   | { type: 'sight'; x: number; y: number; radius: number }
+  | { type: 'bolt'; fromX: number; fromY: number; toX: number; toY: number }
