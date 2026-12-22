@@ -81,6 +81,8 @@ describe('detonateMine', () => {
     board.kind[idx(board, 41, 41)] = Cell.Silver
     const result = detonateMine(board, 40, 40, createRng(4))
     expect(result.silverDestroyed).toBe(2)
+    expect(result.destroyedKinds).toHaveLength(result.destroyed.length)
+    expect(result.destroyedKinds.filter((k) => k === Cell.Silver)).toHaveLength(2)
   })
 
   it('throws when centred out of bounds', () => {

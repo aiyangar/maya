@@ -15,8 +15,17 @@ export function fibThreshold(i: number): number {
   return a
 }
 
+export function pointsForHit(colour: number): number {
+  return colour >= 1 && colour <= 7 ? colour + 1 : 0
+}
+
+export function recordHit(stats: LevelStats, colour: number): number {
+  const points = pointsForHit(colour)
+  stats.score += points
+  return points
+}
+
 export function recordDestroyed(stats: LevelStats, source: 'ball' | 'mine'): number {
-  stats.score += 1
   if (source === 'mine') return 0
   stats.ballDestroyed += 1
   let earned = 0

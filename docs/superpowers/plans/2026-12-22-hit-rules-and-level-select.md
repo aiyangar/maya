@@ -45,9 +45,9 @@
 
 **Interfaces:** `pointsForHit(colour: number): number` (colour 1..7 → colour + 1; anything else 0); `recordHit(stats: LevelStats, colour: number): number` (adds and returns points); `recordDestroyed` no longer touches `score`.
 
-- [ ] **Step 1: Failing tests:** `pointsForHit` 1..7 → 2..8, White/Silver/Golden/Empty → 0; a ball hit on a fresh violet adds 8; the hit that drops violet→indigo adds 8 and the next adds 7; white/silver/golden hits add 0; `placeMine` on a known 3×3 of colours adds Σ(n+1) (silver 0); destroyed count still drives Fibonacci (13 ball-destroys → 6 balls) while score follows hits.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (hit/drop/break outcomes call `recordHit` with `colourBefore`; mine adds `pointsForHit(kind)` per destroyed cell before destroying — use `MineResult`/board data available; extend `MineResult` with `destroyedKinds: number[]` if needed). **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `update(core): award n+1 points per hit`.
+- [x] **Step 1: Failing tests:** `pointsForHit` 1..7 → 2..8, White/Silver/Golden/Empty → 0; a ball hit on a fresh violet adds 8; the hit that drops violet→indigo adds 8 and the next adds 7; white/silver/golden hits add 0; `placeMine` on a known 3×3 of colours adds Σ(n+1) (silver 0); destroyed count still drives Fibonacci (13 ball-destroys → 6 balls) while score follows hits.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (hit/drop/break outcomes call `recordHit` with `colourBefore`; mine adds `pointsForHit(kind)` per destroyed cell before destroying — use `MineResult`/board data available; extend `MineResult` with `destroyedKinds: number[]` if needed). **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `update(core): award n+1 points per hit`.
 
 ### Task 3: Progress persistence (`feature/level-select`)
 
