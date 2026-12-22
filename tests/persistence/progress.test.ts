@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import { defaultProgress, loadProgress, saveProgress, unlockAfter } from '../../src/persistence/progress'
+
+function memoryStorage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() {
+      return m.size
+    },
+    clear: () => m.clear(),
+    getItem: (k) => (m.has(k) ? (m.get(k) as string) : null),
+    key: (i) => Array.from(m.keys())[i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  }
+}
+
+const valid = { version: 1, highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
+
+describe('progress persistence', () => {
+  it('defaults on empty storage', () => {
+    expect(loadProgress(memoryStorage())).toEqual({
+      highestUnlocked: 0,
+      coins: 0,
+      skills: { collect: false },
+      lifetimeScore: 0,
+    })
+  })
+
+  it('round-trips saved progress', () => {
+    const st = memoryStorage()
+    const p = { highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
+    saveProgress(p, st)
+    expect(loadProgress(st)).toEqual(p)
+  })
+
+  it('falls back to defaults on garbage, wrong version and out-of-range values', () => {
+    const bad: unknown[] = [
+      'not json{',
+      'null',
+      '[]',
+      { ...valid, version: 2 },
+      { ...valid, version: undefined },
+      { ...valid, highestUnlocked: 25 },
+      { ...valid, highestUnlocked: -1 },
+      { ...valid, highestUnlocked: 1.5 },
+      { ...valid, coins: -1 },
+      { ...valid, coins: 2.5 },
+      { ...valid, lifetimeScore: -5 },
+      { ...valid, lifetimeScore: 0.1 },
+      { ...valid, skills: { collect: 'yes' } },
+      { ...valid, skills: null },
+    ]
+    for (const b of bad) {
+      const st = memoryStorage()
+      st.setItem('maya.progress', typeof b === 'string' ? b : JSON.stringify(b))
+      expect(loadProgress(st)).toEqual(defaultProgress())
+    }
+  })
+
+  it('removes the legacy maya.save key on load', () => {
+    const st = memoryStorage()
+    st.setItem('maya.save', '{"version":1}')
+    loadProgress(st)
+    expect(st.getItem('maya.save')).toBeNull()
+  })
+
+  it('saveProgress swallows storage errors', () => {
+    const st = memoryStorage()
+    st.setItem = () => {
+      throw new Error('quota')
+    }
+    expect(() => saveProgress(defaultProgress(), st)).not.toThrow()
+  })
+
+  it('returns defaults and does not throw when localStorage access throws', () => {
+    const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    })
+    try {
+      expect(loadProgress()).toEqual(defaultProgress())
+      expect(() => saveProgress(defaultProgress())).not.toThrow()
+    } finally {
+      if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
+      else delete (globalThis as { localStorage?: unknown }).localStorage
+    }
+  })
+})
+
+describe('unlockAfter', () => {
+  it('unlocks the next level', () => {
+    expect(unlockAfter(defaultProgress(), 0).highestUnlocked).toBe(1)
+    expect(unlockAfter(defaultProgress(), 3).highestUnlocked).toBe(4)
+  })
+
+  it('caps at 20', () => {
+    expect(unlockAfter({ ...defaultProgress(), highestUnlocked: 20 }, 20).highestUnlocked).toBe(20)
+    expect(unlockAfter(defaultProgress(), 19).highestUnlocked).toBe(20)
+  })
+
+  it('never decreases when replaying an earlier level', () => {
+    expect(unlockAfter({ ...defaultProgress(), highestUnlocked: 5 }, 2).highestUnlocked).toBe(5)
+  })
+
+  it('does not mutate its input and keeps other fields', () => {
+    const p = { highestUnlocked: 1, coins: 4, skills: { collect: true }, lifetimeScore: 9 }
+    const q = unlockAfter(p, 1)
+    expect(p.highestUnlocked).toBe(1)
+    expect(q).toEqual({ ...p, highestUnlocked: 2 })
+  })
+})

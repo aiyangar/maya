@@ -4,7 +4,6 @@ import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
 import { buySkill, collectBall, launchBall, newGame, nextLevel, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
-import { loadGame, saveGame } from '../persistence/save'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
@@ -30,7 +29,6 @@ export type HudSnapshot = {
 
 const WHOLE_BOARD: Bounds = { minX: 0, minY: 0, maxX: CONFIG.BOARD_SIZE - 1, maxY: CONFIG.BOARD_SIZE - 1 }
 const SNAPSHOT_INTERVAL_S = 0.1
-const AUTOSAVE_MS = 5000
 const IMPORTANT_EVENTS = new Set<GameEvent['type']>(['levelComplete', 'ballEarned', 'silver', 'mine'])
 const CEREMONY_CAMERA_SPEEDUP = 2
 
@@ -61,7 +59,7 @@ function sameSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
 }
 
 export function useGame() {
-  const [initial] = useState(() => loadGame() ?? newGame(Date.now() >>> 0))
+  const [initial] = useState(() => newGame(Date.now() >>> 0))
   const [synth] = useState(createSynth)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stateRef = useRef<GameState>(initial)
@@ -146,21 +144,6 @@ export function useGame() {
     return () => cancelAnimationFrame(raf)
   }, [handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
 
-  useEffect(() => {
-    const save = () => saveGame(stateRef.current)
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') save()
-    }
-    const interval = window.setInterval(save, AUTOSAVE_MS)
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', save)
-    return () => {
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', save)
-    }
-  }, [])
-
   const resumeAudio = useCallback(() => {
     void synth.resume()
   }, [synth])
@@ -233,7 +216,6 @@ export function useGame() {
     armedRef.current = false
     needsFitRef.current = true
     setShowComplete(false)
-    saveGame(s)
     refreshHud()
   }, [refreshHud, resetCeremony])
 
@@ -247,7 +229,6 @@ export function useGame() {
     armedRef.current = false
     needsFitRef.current = true
     setShowComplete(false)
-    saveGame(s)
     refreshHud()
   }, [refreshHud, resetCeremony])
 

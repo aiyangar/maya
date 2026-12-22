@@ -55,9 +55,9 @@
 
 **Interfaces:** `type Progress = { highestUnlocked: number; coins: number; skills: { collect: boolean }; lifetimeScore: number }`, `defaultProgress(): Progress`, `loadProgress(storage?: Storage): Progress` (removes legacy `maya.save`; invalid/blocked → default), `saveProgress(p: Progress, storage?: Storage): void` (never throws), `unlockAfter(p: Progress, level: number): Progress` (highestUnlocked = min(20, max(current, level + 1))).
 
-- [ ] **Step 1: Failing tests:** round trip; garbage / wrong version / out-of-range (highestUnlocked 25, negative coins, non-integers) → default; throwing `localStorage` getter → default load, silent save; legacy `maya.save` removed by `loadProgress`; `unlockAfter` caps at 20 and never decreases (replaying level 2 when 5 is unlocked keeps 5).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** Remove `save.ts` and its test; fix imports (UI wiring comes in Task 5 — keep the app compiling by temporarily loading `newGame` in `useGame` if needed). **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
-- [ ] **Step 5: Commit** `feat(persistence): progress record replaces board autosave`.
+- [x] **Step 1: Failing tests:** round trip; garbage / wrong version / out-of-range (highestUnlocked 25, negative coins, non-integers) → default; throwing `localStorage` getter → default load, silent save; legacy `maya.save` removed by `loadProgress`; `unlockAfter` caps at 20 and never decreases (replaying level 2 when 5 is unlocked keeps 5).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** Remove `save.ts` and its test; fix imports (UI wiring comes in Task 5 — keep the app compiling by temporarily loading `newGame` in `useGame` if needed). **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
+- [x] **Step 5: Commit** `feat(persistence): progress record replaces board autosave`.
 
 ### Task 4: Start any level with carried progress (`feature/level-select`)
 
