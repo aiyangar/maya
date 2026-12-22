@@ -19,7 +19,7 @@ export type Ball = {
 
 export type CellHit = { cx: number; cy: number; result: HitResult }
 
-export type Collision = CellHit & { ballId: number }
+export type Collision = CellHit & { ballId: number; quiet: boolean }
 
 export type Contact = { hits: CellHit[]; pass: boolean }
 

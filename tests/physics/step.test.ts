@@ -665,6 +665,38 @@ describe('rook ball', () => {
     expect(whiteBounces).toBeGreaterThan(CONFIG.ANTILOCK_BOUNCES * 4)
   })
 
+  it('marks rook collisions quiet only after the anti-lock threshold of idle bounces', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 45, 50, Cell.White)
+    setCell(board, 55, 50, Cell.White)
+    const rng = createRng(42)
+    const ball = rook(1, 50, 50, 0)
+    const quiet: boolean[] = []
+    for (let i = 0; i < 20000; i++) {
+      for (const c of stepBalls([ball], board, rng, DT).collisions) quiet.push(c.quiet)
+    }
+    expect(quiet.length).toBeGreaterThan(CONFIG.ANTILOCK_BOUNCES * 4)
+    expect(quiet.slice(0, CONFIG.ANTILOCK_BOUNCES).every((q) => !q)).toBe(true)
+    expect(quiet.slice(CONFIG.ANTILOCK_BOUNCES).every((q) => q)).toBe(true)
+  })
+
+  it('never marks a red ball quiet between white walls because the anti-lock resets it', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 45, 50, Cell.White)
+    setCell(board, 55, 50, Cell.White)
+    const rng = createRng(42)
+    const ball = makeBall(1, 50, 50, 0, CONFIG.BALL_SPEED)
+    let bounces = 0
+    for (let i = 0; i < 5000; i++) {
+      for (const c of stepBalls([ball], board, rng, DT).collisions) {
+        bounces++
+        expect(c.quiet).toBe(false)
+      }
+    }
+    expect(bounces).toBeGreaterThanOrEqual(CONFIG.ANTILOCK_BOUNCES)
+    expect(ball.vy).not.toBe(0)
+  })
+
   it('stays vertical bouncing between the board edges forever', () => {
     const board = createBoard(CONFIG.BOARD_SIZE)
     const rng = createRng(3)

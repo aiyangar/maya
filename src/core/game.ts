@@ -125,10 +125,10 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
   for (const { x, y } of blasts) events.push({ type: 'blast', x, y })
 
-  for (const { cx: x, cy: y, result } of collisions) {
+  for (const { cx: x, cy: y, result, quiet } of collisions) {
     const { outcome, colourBefore, colourAfter } = result
     if (outcome === 'white') {
-      events.push({ type: 'white', x, y })
+      if (!quiet || result.firstReveal) events.push({ type: 'white', x, y })
       if (result.firstReveal) {
         const cells = revealCompletedGlyph(s.board, x, y)
         if (cells.length > 0) events.push({ type: 'glyphRevealed', cells })

@@ -127,7 +127,8 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
     while (hit !== null) {
       const { hits, pass } = behavior.onContact(ball, board, hit.hx, hit.hy)
       if (behavior.blasts && !hits.every((h) => h.result.outcome === 'white')) blasts.push({ x: hit.hx, y: hit.hy })
-      for (const h of hits) collisions.push({ ballId: ball.id, ...h })
+      const quiet = ball.idleBounces >= CONFIG.ANTILOCK_BOUNCES
+      for (const h of hits) collisions.push({ ballId: ball.id, quiet, ...h })
       if (!pass) {
         insetInside(ball, crossesX, crossesY, bx, by, sx, sy)
         if (hit.flipX) ball.vx = -ball.vx

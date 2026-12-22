@@ -720,3 +720,35 @@ describe('explosive ball in play', () => {
     expect(events.some((e) => e.type === 'blast')).toBe(false)
   })
 })
+
+describe('stuck rook audio', () => {
+  function rookBetweenWhites(): GameState {
+    const s = playing()
+    setCell(s, 45, 50, Cell.White)
+    setCell(s, 55, 50, Cell.White)
+    s.balls.push(makeBall(s.nextBallId++, 50, 50, 0, CONFIG.BALL_SPEED, CONFIG.BALL_DAMAGE, 'rook'))
+    return s
+  }
+
+  it('emits white for the first anti-lock bounces then goes quiet while still bouncing', () => {
+    const s = rookBetweenWhites()
+    let whites = 0
+    let lateWhites = 0
+    for (let i = 0; i < 20000; i++) {
+      const n = tick(s, CONFIG.PHYSICS_DT).filter((e) => e.type === 'white').length
+      whites += n
+      if (whites >= CONFIG.ANTILOCK_BOUNCES + 1) lateWhites += n
+    }
+    expect(whites).toBe(CONFIG.ANTILOCK_BOUNCES)
+    expect(lateWhites).toBe(0)
+    expect(s.balls[0].idleBounces).toBeGreaterThan(CONFIG.ANTILOCK_BOUNCES)
+  })
+
+  it('still emits white for a first-reveal hit from a rook past the threshold', () => {
+    const s = rookBetweenWhites()
+    s.balls[0].idleBounces = CONFIG.ANTILOCK_BOUNCES + 5
+    setCell(s, 52, 50, Cell.White)
+    const events = runUntil(s, () => false)
+    expect(events.filter((e) => e.type === 'white' && e.x === 52)).toHaveLength(1)
+  })
+})
