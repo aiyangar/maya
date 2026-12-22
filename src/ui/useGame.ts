@@ -12,6 +12,7 @@ import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
+import type { BallKind } from '../physics/ball'
 import { activateBoost, boostScale, cancelBoost, createBoost, frameGameDt } from './boost'
 import type { Boost } from './boost'
 import { duckGain, timeScale } from './ceremony'
@@ -32,6 +33,9 @@ export type HudSnapshot = {
   collectCooldown: number
   armedCollect: boolean
   boostOwned: boolean
+  piercingOwned: boolean
+  explosiveOwned: boolean
+  ballKind: BallKind
   boostActive: number
   boostCooldown: number
   cameraManual: boolean
@@ -62,6 +66,7 @@ function takeSnapshot(
   boost: Boost,
   locked: boolean,
   nowReal: number,
+  ballKind: BallKind,
 ): HudSnapshot {
   return {
     level: s.level,
@@ -74,6 +79,9 @@ function takeSnapshot(
     collectCooldown: Math.ceil(Math.max(0, s.collectReadyAtReal - nowReal)),
     armedCollect,
     boostOwned: s.skills.timeBoost,
+    piercingOwned: s.skills.piercing,
+    explosiveOwned: s.skills.explosive,
+    ballKind,
     boostActive: Math.ceil(Math.max(0, boost.activeUntil - nowReal)),
     boostCooldown: Math.ceil(Math.max(0, boost.readyAt - nowReal)),
     cameraManual,
@@ -84,6 +92,12 @@ function takeSnapshot(
 
 function sameSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
   return (Object.keys(a) as (keyof HudSnapshot)[]).every((k) => a[k] === b[k])
+}
+
+function availableKind(s: GameState, kind: BallKind): BallKind {
+  if (kind === 'piercing' && !s.skills.piercing) return 'red'
+  if (kind === 'explosive' && !s.skills.explosive) return 'red'
+  return kind
 }
 
 function startState(level: number, p: Progress): GameState {
@@ -108,10 +122,11 @@ export function useGame() {
   const aimRef = useRef<Aim | null>(null)
   const armedRef = useRef(false)
   const boostRef = useRef<Boost>(createBoost())
+  const ballKindRef = useRef<BallKind>('red')
   const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
   const [hud, setHud] = useState<HudSnapshot>(() =>
-    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, createBoost(), false, wallClock()),
+    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, createBoost(), false, wallClock(), 'red'),
   )
   const [showComplete, setShowComplete] = useState(false)
   const [treeOpen, setTreeOpen] = useState(false)
@@ -143,10 +158,11 @@ export function useGame() {
   const refreshHud = useCallback(() => {
     const s = stateRef.current
     if (armedRef.current && (s.phase !== 'playing' || realNow() < s.collectReadyAtReal)) armedRef.current = false
+    ballKindRef.current = availableKind(s, ballKindRef.current)
     const c = ceremonyRef.current
     const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
     const total = progressRef.current.lifetimeScore + s.stats.score - creditedRef.current
-    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, boostRef.current, isLocked(), realNow())
+    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, boostRef.current, isLocked(), realNow(), ballKindRef.current)
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
   }, [ceremonyRef, isLocked, realNow])
 
@@ -278,9 +294,18 @@ export function useGame() {
 
   const launch = useCallback(
     (x: number, y: number, angle: number) => {
-      if (launchBall(stateRef.current, x, y, angle)) refreshHud()
+      if (launchBall(stateRef.current, x, y, angle, availableKind(stateRef.current, ballKindRef.current))) refreshHud()
     },
     [refreshHud],
+  )
+
+  const selectBallKind = useCallback(
+    (kind: BallKind) => {
+      if (isLocked()) return
+      ballKindRef.current = availableKind(stateRef.current, kind)
+      refreshHud()
+    },
+    [isLocked, refreshHud],
   )
 
   const collectRandom = useCallback(() => {
@@ -353,6 +378,7 @@ export function useGame() {
       cameraRef.current = { cx: 50, cy: 50, zoom: 1, mode: 'auto' }
       aimRef.current = null
       armedRef.current = false
+      ballKindRef.current = 'red'
       boostRef.current = createBoost()
       needsFitRef.current = true
       setShowComplete(false)
@@ -402,6 +428,7 @@ export function useGame() {
     setCamera,
     placeMineAt,
     launch,
+    selectBallKind,
     collectRandom,
     realNow,
     treeOpen,

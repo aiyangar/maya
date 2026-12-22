@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { BallKind } from '../physics/ball'
 import type { HudSnapshot } from './useGame'
 
 type HudProps = {
@@ -7,6 +8,7 @@ type HudProps = {
   onOpenSkills(): void
   onToggleCollect(): void
   onBoost(): void
+  onSelectBallKind(kind: BallKind): void
   onFollowCamera(): void
   onNextLevel(): void
   onDismissComplete(): void
@@ -24,6 +26,35 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
     <div className="flex justify-between gap-4">
       <span className="text-white/55">{label}</span>
       <span className="tabular-nums">{children}</span>
+    </div>
+  )
+}
+
+const KIND_DOT: Record<BallKind, string> = {
+  red: 'bg-[#ff5a4e]',
+  piercing: 'bg-[#cfe3ff]',
+  explosive: 'bg-[#ff5a4e]',
+}
+
+function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: BallKind): void }) {
+  const kinds: { kind: BallKind; label: string }[] = [{ kind: 'red', label: 'Roja' }]
+  if (hud.piercingOwned) kinds.push({ kind: 'piercing', label: 'Penetrante' })
+  if (hud.explosiveOwned) kinds.push({ kind: 'explosive', label: 'Explosiva' })
+  if (kinds.length < 2) return null
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1">
+      {kinds.map(({ kind, label }) => (
+        <button
+          key={kind}
+          className={`${button} flex items-center gap-1.5 px-2 py-1 ${hud.ballKind === kind ? 'bg-white/25! ring-1 ring-white/50' : ''}`}
+          disabled={hud.locked}
+          aria-pressed={hud.ballKind === kind}
+          onClick={() => onSelect(kind)}
+        >
+          <span className={`inline-block h-2 w-2 rounded-full ${KIND_DOT[kind]}`} />
+          {label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -90,6 +121,7 @@ export function Hud(props: HudProps) {
         <Stat label="Total">{fmt(hud.total)}</Stat>
         <Stat label="Monedas">{fmt(hud.coins)}</Stat>
         <Stat label="Bolitas">{fmt(hud.tray)}</Stat>
+        <BallKindChips hud={hud} onSelect={props.onSelectBallKind} />
       </div>
 
       <div className="absolute top-3 right-3 flex flex-col items-end gap-2">

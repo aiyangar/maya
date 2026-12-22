@@ -112,4 +112,18 @@ describe('predictGoldenImpact', () => {
     expect(events.filter((e) => e.type === 'golden')).toHaveLength(1)
     expect(s.board.kind[idx(s.board, 15, 10)]).toBe(Cell.Empty)
   })
+
+  it('matches real play for a piercing ball breaking through a revealed red into a revealed golden', () => {
+    const s = playing()
+    const red = idx(s.board, 12, 10)
+    s.board.kind[red] = Cell.Red
+    s.board.revealed[red] = 1
+    setGolden(s, 13, 10, true)
+    const ball = makeBall(s.nextBallId++, 10, 10, 0, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing')
+    s.balls.push(ball)
+    const impact = predictGoldenImpact(s, CONFIG.CEREMONY_LOOKAHEAD_STEPS)
+    const real = stepsUntilGolden(s, 200)
+    expect(real).not.toBeNull()
+    expect(impact).toEqual({ ballId: ball.id, x: 13, y: 10, stepsAhead: real })
+  })
 })
