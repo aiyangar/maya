@@ -4,8 +4,8 @@ import type { GameEvent } from '../core/events'
 import type { GameState } from '../core/game'
 import { findRevealedGolden, predictGoldenImpact } from '../core/predict'
 import type { Camera, CameraTarget } from '../render/camera'
-import { BURST_DURATION_S } from '../render/renderer'
-import type { Burst, Flash } from '../render/renderer'
+import { BLAST_DURATION_S, BURST_DURATION_S } from '../render/renderer'
+import type { BlastRing, Burst, Flash } from '../render/renderer'
 import {
   cameraOverride,
   createCeremony,
@@ -47,12 +47,26 @@ export function flashFromEvent(e: GameEvent): Flash | null {
   return e.type === 'goldenRevealed' ? { x: e.x, y: e.y, age: 0 } : null
 }
 
+export const MAX_BLASTS = 48
+
+export function ageBlasts(blasts: BlastRing[], dtReal: number): BlastRing[] {
+  if (blasts.length === 0) return blasts
+  return blasts.map((b) => ({ ...b, age: b.age + dtReal })).filter((b) => b.age < BLAST_DURATION_S)
+}
+
+export function addBlast(blasts: BlastRing[], e: GameEvent): BlastRing[] {
+  if (e.type !== 'blast') return blasts
+  const next = [...blasts, { x: e.x, y: e.y, age: 0 }]
+  return next.length > MAX_BLASTS ? next.slice(next.length - MAX_BLASTS) : next
+}
+
 export type CeremonyStep = { phaseChanged: boolean; restore: Camera | null; showComplete: boolean }
 
 export function useCeremony() {
   const ceremonyRef = useRef<Ceremony>(createCeremony())
   const burstRef = useRef<Burst | null>(null)
   const flashRef = useRef<Flash | null>(null)
+  const blastsRef = useRef<BlastRing[]>([])
   const pendingCompleteRef = useRef(false)
 
   const isLocked = useCallback(() => ceremonyLocked(ceremonyRef.current), [])
@@ -60,6 +74,7 @@ export function useCeremony() {
   const handleEvent = useCallback((e: GameEvent, camera: Camera): { openPanel: boolean } => {
     const flash = flashFromEvent(e)
     if (flash) flashRef.current = flash
+    blastsRef.current = addBlast(blastsRef.current, e)
     if (e.type === 'golden') {
       ceremonyRef.current = onGoldenBroken(ceremonyRef.current, { x: e.x, y: e.y }, camera)
       burstRef.current = { x: e.x, y: e.y, age: 0 }
@@ -81,6 +96,7 @@ export function useCeremony() {
     ceremonyRef.current = c
     burstRef.current = ageBurst(burstRef.current, dtReal)
     flashRef.current = ageFlash(flashRef.current, dtReal)
+    blastsRef.current = ageBlasts(blastsRef.current, dtReal)
 
     const ended = justEnded(prev, c)
     const showComplete = ended && pendingCompleteRef.current
@@ -92,8 +108,9 @@ export function useCeremony() {
     ceremonyRef.current = createCeremony()
     burstRef.current = null
     flashRef.current = null
+    blastsRef.current = []
     pendingCompleteRef.current = false
   }, [])
 
-  return { ceremonyRef, burstRef, flashRef, isLocked, handleEvent, advance, reset }
+  return { ceremonyRef, burstRef, flashRef, blastsRef, isLocked, handleEvent, advance, reset }
 }

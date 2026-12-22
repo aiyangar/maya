@@ -3,8 +3,8 @@ import type { Camera } from '../../src/render/camera'
 import { CONFIG } from '../../src/core/config'
 import { createCeremony, onGoldenBroken, startCeremony, stepCeremony } from '../../src/ui/ceremony'
 import type { Ceremony } from '../../src/ui/ceremony'
-import { BURST_DURATION_S } from '../../src/render/renderer'
-import { ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
+import { BLAST_DURATION_S, BURST_DURATION_S } from '../../src/render/renderer'
+import { MAX_BLASTS, addBlast, ageBlasts, ageBurst, ageFlash, ceremonyCameraTarget, flashFromEvent, restoredCamera } from '../../src/ui/useCeremony'
 
 const manualCam: Camera = { cx: 5, cy: 6, zoom: 7, mode: 'manual' }
 const autoCam: Camera = { cx: 30, cy: 40, zoom: 3, mode: 'auto' }
@@ -87,5 +87,32 @@ describe('flashFromEvent', () => {
 
   it('ignores other events', () => {
     expect(flashFromEvent({ type: 'golden', x: 3, y: 4 })).toBeNull()
+  })
+})
+
+describe('blasts', () => {
+  it('lasts 0.35 s', () => {
+    expect(BLAST_DURATION_S).toBe(0.35)
+  })
+
+  it('ages every blast and drops the expired ones', () => {
+    const blasts = [
+      { x: 1, y: 2, age: 0 },
+      { x: 3, y: 4, age: BLAST_DURATION_S - 0.01 },
+    ]
+    expect(ageBlasts(blasts, 0.1)).toEqual([{ x: 1, y: 2, age: 0.1 }])
+  })
+
+  it('adds a fresh blast and keeps only the newest MAX_BLASTS', () => {
+    let blasts = addBlast([], { type: 'blast', x: 5, y: 6 })
+    expect(blasts).toEqual([{ x: 5, y: 6, age: 0 }])
+    for (let i = 0; i < MAX_BLASTS + 3; i++) blasts = addBlast(blasts, { type: 'blast', x: i, y: 0 })
+    expect(blasts).toHaveLength(MAX_BLASTS)
+    expect(blasts[blasts.length - 1].x).toBe(MAX_BLASTS + 2)
+  })
+
+  it('ignores other events', () => {
+    const blasts = [{ x: 1, y: 1, age: 0 }]
+    expect(addBlast(blasts, { type: 'golden', x: 3, y: 4 })).toBe(blasts)
   })
 })

@@ -126,4 +126,17 @@ describe('predictGoldenImpact', () => {
     expect(real).not.toBeNull()
     expect(impact).toEqual({ ballId: ball.id, x: 13, y: 10, stepsAhead: real })
   })
+  it('sees a golden neighbour broken by an explosion and focuses on the golden cell', () => {
+    const s = playing()
+    const red = idx(s.board, 12, 10)
+    s.board.kind[red] = Cell.Red
+    s.board.revealed[red] = 1
+    setGolden(s, 12, 11, true)
+    const ball = makeBall(s.nextBallId++, 10, 10, 0, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive')
+    s.balls.push(ball)
+    const impact = predictGoldenImpact(s, CONFIG.CEREMONY_LOOKAHEAD_STEPS)
+    const real = stepsUntilGolden(s, 200)
+    expect(real).not.toBeNull()
+    expect(impact).toEqual({ ballId: ball.id, x: 12, y: 11, stepsAhead: real })
+  })
 })

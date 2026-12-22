@@ -3,7 +3,7 @@ import { createBoard, idx } from '../../src/core/board'
 import { CONFIG } from '../../src/core/config'
 import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../../src/core/game'
 import type { GameState } from '../../src/core/game'
-import { defaultSkills } from '../../src/core/skills'
+import { defaultSkills, nextCost } from '../../src/core/skills'
 import { numeralMask } from '../../src/core/numerals'
 import { fibThreshold } from '../../src/core/progress'
 import { Cell } from '../../src/core/types'
@@ -184,6 +184,18 @@ describe('launchBall', () => {
     expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
     expect(s.tray).toBe(4)
   })
+  it('launches an explosive ball at base speed with explosive damage once unlocked', () => {
+    const s = playing()
+    s.skills.explosive = true
+    s.skills.redSpeed = 3
+    s.skills.redStrength = 4
+    expect(launchBall(s, 5, 5, 0, 'explosive')).toBe(true)
+    const b = s.balls[0]
+    expect(b.kind).toBe('explosive')
+    expect(b.damage).toBe(CONFIG.EXPLOSIVE_DAMAGE)
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(s.tray).toBe(4)
+  })
 })
 
 describe('tick', () => {
@@ -334,6 +346,17 @@ describe('tick', () => {
     expect(s.balls[0].x).not.toBe(x)
   })
 
+  it('stops the frame at the reveal step and drops the leftover time', () => {
+    const s = playing()
+    aimAt(s, Cell.Golden)
+    const events = tick(s, 2.5, 2.5)
+    expect(events[events.length - 1].type).toBe('goldenRevealed')
+    expect(events.some((e) => e.type === 'golden')).toBe(false)
+    expect(s.accumulator).toBe(0)
+    expect(s.time).toBeLessThan(0.5)
+    expect(s.board.revealed[idx(s.board, 12, 10)]).toBe(1)
+  })
+
   it('the reveal hit scores nothing and does not complete the level', () => {
     const s = playing()
     aimAt(s, Cell.Golden)
@@ -355,11 +378,12 @@ describe('tick', () => {
 })
 
 describe('skills', () => {
-  it('buySkill needs COLLECT_COST coins', () => {
+  it('buySkill needs the collect cost in coins', () => {
     const s = playing()
-    s.coins = 2
+    const cost = nextCost(defaultSkills(), 'collect')!
+    s.coins = cost - 1
     expect(buySkill(s, 'collect')).toBe(false)
-    s.coins = 3
+    s.coins = cost
     expect(buySkill(s, 'collect')).toBe(true)
     expect(s.coins).toBe(0)
     expect(s.skills.collect).toBe(true)
@@ -486,5 +510,57 @@ describe('skills', () => {
       return collectRandomBall(s, 0)
     }
     expect(pick()).toBe(pick())
+  })
+})
+
+describe('explosive ball in play', () => {
+  function explosiveAt(s: GameState) {
+    s.balls.push(makeBall(s.nextBallId++, 10, 10, 0, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'))
+  }
+
+  function reveal(s: GameState, x: number, y: number, kind: number) {
+    setCell(s, x, y, kind)
+    s.board.revealed[idx(s.board, x, y)] = 1
+  }
+
+  it('pays a coin for a revealed silver neighbour and emits one blast at the contact cell', () => {
+    const s = playing()
+    reveal(s, 12, 10, Cell.Red)
+    reveal(s, 13, 11, Cell.Silver)
+    explosiveAt(s)
+    const events = runUntil(s, () => s.stats.ballDestroyed >= 2)
+    expect(s.coins).toBe(1)
+    expect(events.filter((e) => e.type === 'silver')).toEqual([{ type: 'silver', x: 13, y: 11 }])
+    expect(events.filter((e) => e.type === 'blast')).toEqual([{ type: 'blast', x: 12, y: 10 }])
+    expect(events.findIndex((e) => e.type === 'blast')).toBeLessThan(events.findIndex((e) => e.type === 'break'))
+  })
+
+  it('scores and counts every destroyed neighbour toward Fibonacci', () => {
+    const s = playing()
+    s.tray = 0
+    for (let y = 9; y <= 11; y++) for (let x = 12; x <= 14; x++) reveal(s, x, y, Cell.Red)
+    explosiveAt(s)
+    const events = runUntil(s, () => s.stats.ballDestroyed > 0)
+    expect(s.stats.ballDestroyed).toBe(6)
+    expect(s.stats.score).toBe(6 * 2)
+    expect(events.filter((e) => e.type === 'break')).toHaveLength(6)
+    expect(events.filter((e) => e.type === 'ballEarned').length).toBeGreaterThan(1)
+  })
+
+  it('breaks a revealed golden neighbour and completes the level', () => {
+    const s = playing()
+    reveal(s, 12, 10, Cell.Red)
+    reveal(s, 12, 11, Cell.Golden)
+    explosiveAt(s)
+    const events = runUntil(s, () => s.goldenFound)
+    expect(events.filter((e) => e.type === 'golden')).toEqual([{ type: 'golden', x: 12, y: 11 }])
+    expect(events.filter((e) => e.type === 'levelComplete')).toHaveLength(1)
+  })
+
+  it('red balls emit no blast', () => {
+    const s = playing()
+    aimAt(s, Cell.Red)
+    const events = runUntil(s, () => s.stats.ballDestroyed > 0)
+    expect(events.some((e) => e.type === 'blast')).toBe(false)
   })
 })

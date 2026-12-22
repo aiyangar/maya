@@ -100,7 +100,7 @@ function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: n
     return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength)
   }
   if (!s.skills[kind]) return null
-  const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.BALL_DAMAGE
+  const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.EXPLOSIVE_DAMAGE
   return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED, damage, kind)
 }
 
@@ -116,8 +116,9 @@ export function launchBall(s: GameState, x: number, y: number, angleRad: number,
 }
 
 function physicsStep(s: GameState, events: GameEvent[]): void {
-  const { collisions, edgeBounces } = stepBalls(s.balls, s.board, s.rng, CONFIG.PHYSICS_DT)
+  const { collisions, edgeBounces, blasts } = stepBalls(s.balls, s.board, s.rng, CONFIG.PHYSICS_DT)
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
+  for (const { x, y } of blasts) events.push({ type: 'blast', x, y })
 
   for (const { cx: x, cy: y, result } of collisions) {
     const { outcome, colourBefore, colourAfter } = result
@@ -170,9 +171,15 @@ export function tick(s: GameState, dtSeconds: number, maxDt: number = CONFIG.MAX
   const events: GameEvent[] = []
   s.accumulator += Math.min(Math.max(dtSeconds, 0), maxDt)
   while (s.accumulator >= CONFIG.PHYSICS_DT - TIME_EPSILON) {
+    const before = events.length
     physicsStep(s, events)
     s.time += CONFIG.PHYSICS_DT
     s.accumulator -= CONFIG.PHYSICS_DT
+    // The ceremony must predict the golden break from the next frame, so a reveal ends this one.
+    if (events.slice(before).some((e) => e.type === 'goldenRevealed')) {
+      s.accumulator = 0
+      break
+    }
   }
   return events
 }

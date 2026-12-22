@@ -33,7 +33,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 const KIND_DOT: Record<BallKind, string> = {
   red: 'bg-[#ff5a4e]',
   piercing: 'bg-[#cfe3ff]',
-  explosive: 'bg-[#ff5a4e]',
+  explosive: 'bg-[#ffb347]',
 }
 
 function BallKindChips({ hud, onSelect }: { hud: HudSnapshot; onSelect(kind: BallKind): void }) {
