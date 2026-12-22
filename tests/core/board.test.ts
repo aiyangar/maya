@@ -91,19 +91,28 @@ describe('hit rules', () => {
     expect(board.revealed[idx(board, 5, 5)]).toBe(1)
   })
 
-  it('golden and silver cells are destroyed in one hit and revealed', () => {
-    for (const [kind, outcome] of [
-      [Cell.Golden, 'golden'],
-      [Cell.Silver, 'silver'],
-    ] as const) {
-      const board = boardWith(kind)
-      const r = applyHit(board, 5, 5, 1)
-      expect(r.outcome).toBe(outcome)
-      expect(r.colourBefore).toBe(kind)
-      expect(r.firstReveal).toBe(true)
-      expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
-      expect(board.revealed[idx(board, 5, 5)]).toBe(1)
-    }
+  it('silver is destroyed in one hit and revealed', () => {
+    const board = boardWith(Cell.Silver)
+    const r = applyHit(board, 5, 5, 1)
+    expect(r.outcome).toBe('silver')
+    expect(r.colourBefore).toBe(Cell.Silver)
+    expect(r.firstReveal).toBe(true)
+    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
+    expect(board.revealed[idx(board, 5, 5)]).toBe(1)
+  })
+
+  it('golden takes a reveal hit, then breaks on the second', () => {
+    const board = boardWith(Cell.Golden)
+    const first = applyHit(board, 5, 5, 1)
+    expect(first.outcome).toBe('goldenRevealed')
+    expect(first.firstReveal).toBe(true)
+    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Golden)
+    expect(board.revealed[idx(board, 5, 5)]).toBe(1)
+    const second = applyHit(board, 5, 5, 1)
+    expect(second.outcome).toBe('golden')
+    expect(second.colourBefore).toBe(Cell.Golden)
+    expect(second.firstReveal).toBe(false)
+    expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
   it('damage 3 drops an orange cell to red in one call', () => {

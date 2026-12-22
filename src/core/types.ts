@@ -20,7 +20,7 @@ export type Board = {
   revealed: Uint8Array
 }
 
-export type HitOutcome = 'hit' | 'drop' | 'break' | 'golden' | 'silver' | 'white'
+export type HitOutcome = 'hit' | 'drop' | 'break' | 'golden' | 'goldenRevealed' | 'silver' | 'white'
 
 export type HitResult = {
   outcome: HitOutcome

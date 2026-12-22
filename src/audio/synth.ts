@@ -1,14 +1,16 @@
 import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
-import { lydianFrequency } from './scale'
+import { arpeggioSchedule, lydianFrequency } from './scale'
 import { VoiceLimiter, type VoiceClass } from './voiceLimiter'
 
 const C3 = 130.81
 const E4 = 329.63
 const FS4 = 369.99
 const B4 = 493.88
+const FS5 = 739.99
 const G5 = 783.99
 const B5 = 987.77
+const C6 = 1046.5
 const FS6 = 1479.98
 
 interface ToneSpec {
@@ -19,6 +21,7 @@ interface ToneSpec {
   decay: number
   endFreq?: number
   lowpass?: number
+  delay?: number
 }
 
 interface Plan {
@@ -62,14 +65,36 @@ function plan(e: GameEvent): Plan | null {
         tones: [{ freq: C3, type: 'sine', peak: 0.04, attack: 0.005, decay: 0.1 }],
       }
     case 'golden': {
-      const freqs = [lydianFrequency(1), E4, FS4, B4]
+      const notes = arpeggioSchedule()
+      const lastOffset = notes[notes.length - 1].offset
+      const chord = [lydianFrequency(1), E4, FS4, B4]
       return {
-        key: noteKey(freqs),
+        key: 'golden',
         voiceClass: 'priority',
-        duration: 2.1,
-        tones: freqs.map((freq) => ({ freq, type: 'sine' as const, peak: 0.06, attack: 0.01, decay: 2 })),
+        duration: lastOffset + 3 + 0.1,
+        tones: [
+          ...notes.flatMap(({ freq, offset }) => [
+            { freq, type: 'triangle' as const, peak: 0.1, attack: 0.01, decay: 2.5, delay: offset },
+            { freq: freq * 2, type: 'sine' as const, peak: 0.03, attack: 0.01, decay: 2.5, delay: offset },
+          ]),
+          ...chord.map((freq) => ({
+            freq,
+            type: 'sine' as const,
+            peak: 0.03,
+            attack: 0.3,
+            decay: 3,
+            delay: lastOffset,
+          })),
+        ],
       }
     }
+    case 'goldenRevealed':
+      return {
+        key: noteKey([FS5, B5, C6]),
+        voiceClass: 'priority',
+        duration: 1.3,
+        tones: [FS5, B5, C6].map((freq) => ({ freq, type: 'sine' as const, peak: 0.04, attack: 0.02, decay: 1.2 })),
+      }
     case 'silver':
       return {
         key: noteKey([B5, FS6]),
@@ -107,7 +132,8 @@ function plan(e: GameEvent): Plan | null {
   }
 }
 
-function startTone(ctx: AudioContext, dest: AudioNode, t: number, spec: ToneSpec) {
+function startTone(ctx: AudioContext, dest: AudioNode, now: number, spec: ToneSpec) {
+  const t = now + (spec.delay ?? 0)
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.type = spec.type
@@ -137,9 +163,11 @@ function startTone(ctx: AudioContext, dest: AudioNode, t: number, spec: ToneSpec
   osc.stop(t + spec.attack + spec.decay + 0.05)
 }
 
-export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): void } {
+export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): void; setDuck(gain: number): void } {
   let ctx: AudioContext | null = null
   let input: AudioNode | null = null
+  let duckBus: GainNode | null = null
+  let lastDuck = 1
   const limiter = new VoiceLimiter(CONFIG.MAX_VOICES, CONFIG.SAME_NOTE_MIN_INTERVAL_S, CONFIG.MAX_HIT_VOICES)
 
   return {
@@ -151,17 +179,28 @@ export function createSynth(): { resume(): Promise<void>; play(e: GameEvent): vo
         master.gain.value = 0.5
         compressor.connect(master)
         master.connect(ctx.destination)
+        duckBus = ctx.createGain()
+        duckBus.connect(compressor)
         input = compressor
       }
       if (ctx.state !== 'running') await ctx.resume()
     },
     play(e) {
-      if (!ctx || !input || ctx.state !== 'running') return
+      if (!ctx || !input || !duckBus || ctx.state !== 'running') return
       const p = plan(e)
       if (!p) return
       const now = ctx.currentTime
       if (!limiter.tryAcquire(p.key, now, p.duration, p.voiceClass)) return
-      for (const tone of p.tones) startTone(ctx, input, now, tone)
+      for (const tone of p.tones) startTone(ctx, p.voiceClass === 'priority' ? input : duckBus, now, tone)
+    },
+    setDuck(gain) {
+      if (!ctx || !duckBus || (Math.abs(gain - lastDuck) <= 0.01 && !(gain === 1 && lastDuck !== 1))) return
+      lastDuck = gain
+      const now = ctx.currentTime
+      const param = duckBus.gain
+      param.cancelScheduledValues(now)
+      param.setValueAtTime(param.value, now)
+      param.linearRampToValueAtTime(gain, now + 0.2)
     },
   }
 }

@@ -187,12 +187,29 @@ describe('tick', () => {
     const s = playing()
     aimAt(s, Cell.Golden)
     const events = runUntil(s, () => s.goldenFound)
+    const revealIdx = events.findIndex((e) => e.type === 'goldenRevealed')
+    const goldenIdx = events.findIndex((e) => e.type === 'golden')
+    expect(revealIdx).toBeGreaterThanOrEqual(0)
+    expect(goldenIdx).toBeGreaterThan(revealIdx)
+    expect(events.filter((e) => e.type === 'goldenRevealed')).toHaveLength(1)
     expect(events.filter((e) => e.type === 'golden')).toHaveLength(1)
+    expect(events.findIndex((e) => e.type === 'levelComplete')).toBeGreaterThan(goldenIdx)
+    expect(s.stats.score).toBe(1)
     expect(events.filter((e) => e.type === 'levelComplete')).toHaveLength(1)
     expect(s.phase).toBe('playing')
     const x = s.balls[0].x
     tick(s, 0.05)
     expect(s.balls[0].x).not.toBe(x)
+  })
+
+  it('the reveal hit scores nothing and does not complete the level', () => {
+    const s = playing()
+    aimAt(s, Cell.Golden)
+    const events = runUntil(s, () => s.board.revealed[idx(s.board, 12, 10)] === 1)
+    expect(events.some((e) => e.type === 'goldenRevealed')).toBe(true)
+    expect(events.some((e) => e.type === 'golden' || e.type === 'levelComplete')).toBe(false)
+    expect(s.stats.score).toBe(0)
+    expect(s.goldenFound).toBe(false)
   })
 
   it('levelComplete is emitted only the first time golden is broken', () => {

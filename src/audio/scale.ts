@@ -7,3 +7,10 @@ export function lydianFrequency(colour: number): number {
   }
   return C4 * 2 ** (LYDIAN_SEMITONES[colour - 1] / 12)
 }
+
+const ARPEGGIO_STEP_S = 0.12
+
+export function arpeggioSchedule(): { freq: number; offset: number }[] {
+  const freqs = [1, 3, 4, 5, 7].map(lydianFrequency).concat(C4 * 2)
+  return freqs.map((freq, i) => ({ freq, offset: i * ARPEGGIO_STEP_S }))
+}
