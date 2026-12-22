@@ -91,14 +91,14 @@
 **Interfaces:**
 - Produces: `numeralMask(level: number, size: number): Uint8Array` (1 = white), `mayaDigits(n: number): number[]` (vigesimal, most significant first: `mayaDigits(20) = [1, 0]`).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `mayaDigits(0)=[0]`, `(7)=[7]`, `(19)=[19]`, `(20)=[1,0]`.
   - For every level 0..20: mask non-empty; all white cells within `GLYPH_BOX`; glyph bounding box spans ≥ 60 cells on its longer axis (uses the 80% box).
   - Connected components (4-neighbour) of white cells: level 1 → 1, level 3 → 3, level 5 → 1, level 8 → 4 (3 dots + 1 bar), level 19 → 7 (4 dots + 3 bars), level 20 → 2 (dot + shell, assuming the shell is one component).
   - No enclosed pockets for every level: flood-fill non-white cells from the board border reaches every non-white cell.
-- [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.** Layout per digit: bars stacked at bottom (full digit width, thickness ~10, gap ~5), dots in a row above (square ~10, evenly spaced). Level 20 splits the 80-high box into two stacked positions (dot on top, shell below). Shell = hand-authored pixel pattern (e.g. 16×10 string array) scaled with nearest-neighbour; draw it with an opening so it encloses nothing.
-- [ ] **Step 4: Run** → PASS.
+- [x] **Step 2: Run** → FAIL.
+- [x] **Step 3: Implement.** Layout per digit: bars stacked at bottom (full digit width, thickness ~10, gap ~5), dots in a row above (square ~10, evenly spaced). Level 20 splits the 80-high box into two stacked positions (dot on top, shell below). Shell = hand-authored pixel pattern (e.g. 16×10 string array) scaled with nearest-neighbour; draw it with an opening so it encloses nothing.
+- [x] **Step 4: Run** → PASS.
 - [ ] **Step 5: Commit** `feat(core): procedural Maya numeral glyphs`.
 
 ### Task 3: Level generation (colours, silver)
