@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultProgress, loadProgress, saveProgress, unlockAfter } from '../../src/persistence/progress'
+import { creditScore, defaultProgress, loadProgress, saveProgress, unlockAfter } from '../../src/persistence/progress'
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>()
@@ -111,5 +111,44 @@ describe('unlockAfter', () => {
     const q = unlockAfter(p, 1)
     expect(p.highestUnlocked).toBe(1)
     expect(q).toEqual({ ...p, highestUnlocked: 2 })
+  })
+})
+
+describe('loadProgress legacy cleanup', () => {
+  it('still loads saved progress when removing the legacy key throws', () => {
+    const st = memoryStorage()
+    st.setItem('maya.progress', JSON.stringify(valid))
+    st.removeItem = () => {
+      throw new Error('denied')
+    }
+    expect(loadProgress(st)).toEqual({
+      highestUnlocked: 7,
+      coins: 12,
+      skills: { collect: true },
+      lifetimeScore: 3400,
+    })
+  })
+})
+
+describe('creditScore', () => {
+  it('adds the score once when credited twice', () => {
+    const a = creditScore(defaultProgress(), 10, 0)
+    const b = creditScore(a.progress, 10, a.credited)
+    expect(b.progress.lifetimeScore).toBe(10)
+    expect(b.credited).toBe(10)
+  })
+
+  it('credits only the delta for a growing score', () => {
+    const a = creditScore(defaultProgress(), 10, 0)
+    const b = creditScore(a.progress, 25, a.credited)
+    expect(b.progress.lifetimeScore).toBe(25)
+    expect(b.credited).toBe(25)
+  })
+
+  it('returns the same progress object for zero or negative delta', () => {
+    const p = defaultProgress()
+    expect(creditScore(p, 0, 0)).toEqual({ progress: p, credited: 0 })
+    expect(creditScore(p, 0, 0).progress).toBe(p)
+    expect(creditScore(p, 5, 9).progress).toBe(p)
   })
 })

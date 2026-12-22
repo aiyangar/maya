@@ -4,7 +4,7 @@ import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
 import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
-import { loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
+import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
 import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
@@ -72,7 +72,6 @@ function startState(level: number, p: Progress): GameState {
   return newGame(Date.now() >>> 0, level, {
     coins: p.coins,
     skills: { ...p.skills },
-    lifetimeScore: p.lifetimeScore,
   })
 }
 
@@ -104,11 +103,9 @@ export function useGame() {
   }, [])
 
   const credit = useCallback(() => {
-    const score = stateRef.current.stats.score
-    const delta = score - creditedRef.current
-    if (delta <= 0) return
-    creditedRef.current = score
-    commitProgress({ ...progressRef.current, lifetimeScore: progressRef.current.lifetimeScore + delta })
+    const next = creditScore(progressRef.current, stateRef.current.stats.score, creditedRef.current)
+    creditedRef.current = next.credited
+    if (next.progress !== progressRef.current) commitProgress(next.progress)
   }, [commitProgress])
 
   const syncWallet = useCallback(() => {
@@ -200,8 +197,15 @@ export function useGame() {
   }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
 
   useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') credit()
+    }
     window.addEventListener('pagehide', credit)
-    return () => window.removeEventListener('pagehide', credit)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', credit)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [credit])
 
   const resumeAudio = useCallback(() => {
