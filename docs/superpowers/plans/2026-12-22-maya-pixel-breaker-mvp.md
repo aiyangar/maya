@@ -150,9 +150,9 @@
 **Interfaces:**
 - Produces: `type LevelStats = { score: number; ballDestroyed: number; nextThresholdIdx: number }`, `createLevelStats(): LevelStats`, `fibThreshold(i: number): number` (1,2,3,5,8,13,…), `recordDestroyed(stats: LevelStats, source: 'ball' | 'mine'): number` (returns balls earned by this call).
 
-- [ ] **Step 1: Failing tests:** `fibThreshold(0..6)` = `[1,2,3,5,8,13,21]`; 13 ball-destroys earn 6 balls total, at the 1st,2nd,3rd,5th,8th,13th; 9 mine-destroys earn 0 balls but add 9 to score; 6765 ball-destroys earn 19 balls.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): fibonacci ball rewards and scoring`.
+- [x] **Step 1: Failing tests:** `fibThreshold(0..6)` = `[1,2,3,5,8,13,21]`; 13 ball-destroys earn 6 balls total, at the 1st,2nd,3rd,5th,8th,13th; 9 mine-destroys earn 0 balls but add 9 to score; 6765 ball-destroys earn 19 balls.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): fibonacci ball rewards and scoring`.
 
 ### Task 6: Ball physics
 
