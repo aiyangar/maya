@@ -147,7 +147,7 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
   return edgeBounces
 }
 
-// Cells sorted nearest first by distance from (x, y) to their centres; ties keep row-major order.
+// Ties keep row-major order because Array.prototype.sort is stable.
 function boltTargets(board: Board, x: number, y: number, radius: number): number[] {
   const found: { i: number; d2: number }[] = []
   const r2 = radius * radius
