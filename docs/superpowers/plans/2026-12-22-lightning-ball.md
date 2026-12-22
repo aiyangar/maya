@@ -30,11 +30,11 @@
 
 ### Task 2: Tree, HUD, visuals, audio
 **Files:** `src/ui/treeLayout.ts` (6th column; tracks Velocidad ↑ and Rayos ⚡), `src/ui/SkillTree.tsx`, `src/ui/Hud.tsx`, `src/ui/useGame.ts`, `src/ui/useCeremony.ts` (bolt fx, capped), `src/render/renderer.ts`, `src/audio/synth.ts`, tests.
-- [ ] **Step 1:** Failing layout/fx tests → implement → green.
-- [ ] **Step 2:** UI chip "Rayo", yellow ball, zigzag bolts, crackle sound rate-limited.
-- [ ] **Step 3:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
+- [x] **Step 1:** Failing layout/fx tests → implement → green.
+- [x] **Step 2:** UI chip "Rayo", yellow ball, zigzag bolts, crackle sound rate-limited.
+- [x] **Step 3:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
 - [ ] **Step 4:** Controller browser check.
-- [ ] **Step 5: Commit** `feat(ui): lightning ball in the tree, HUD, renderer and audio`.
+- [x] **Step 5: Commit** `feat(ui): lightning ball in the tree, HUD, renderer and audio`.
 
 ### Task 3: Close out
 - [ ] Whole-branch review, push, PR. Merge only with user confirmation.
