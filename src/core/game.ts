@@ -143,10 +143,10 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
   }
 }
 
-export function tick(s: GameState, dtSeconds: number): GameEvent[] {
+export function tick(s: GameState, dtSeconds: number, maxDt: number = CONFIG.MAX_FRAME_DT): GameEvent[] {
   if (s.phase !== 'playing') return []
   const events: GameEvent[] = []
-  s.accumulator += Math.min(Math.max(dtSeconds, 0), CONFIG.MAX_FRAME_DT)
+  s.accumulator += Math.min(Math.max(dtSeconds, 0), maxDt)
   while (s.accumulator >= CONFIG.PHYSICS_DT - TIME_EPSILON) {
     physicsStep(s, events)
     s.time += CONFIG.PHYSICS_DT

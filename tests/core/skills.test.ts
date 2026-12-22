@@ -21,8 +21,8 @@ describe('skill catalogue', () => {
     }
   })
 
-  it('delivers only collect for now', () => {
-    expect([...deliveredSkills]).toEqual(['collect'])
+  it('delivers collect and timeBoost', () => {
+    expect([...deliveredSkills]).toEqual(['collect', 'timeBoost'])
   })
 })
 
