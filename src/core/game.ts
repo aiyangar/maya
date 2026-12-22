@@ -6,13 +6,13 @@ import { CONFIG } from './config'
 import type { GameEvent } from './events'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
-import { createLevelStats, pointsForHit, recordDestroyed, recordHit } from './progress'
+import { createLevelStats, recordDestroyed, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng } from './rng'
 import type { Rng } from './rng'
 import type { Board } from './types'
 
-export type Phase = 'placingMine' | 'playing' | 'finished'
+export type Phase = 'placingMine' | 'playing'
 
 export type GameState = {
   level: number
@@ -22,7 +22,6 @@ export type GameState = {
   tray: number
   nextBallId: number
   stats: LevelStats
-  lifetimeScore: number
   coins: number
   skills: { collect: boolean }
   collectReadyAt: number
@@ -34,19 +33,22 @@ export type GameState = {
 
 const TIME_EPSILON = 1e-9
 
-export function newGame(seed: number): GameState {
+export function newGame(
+  seed: number,
+  level = 0,
+  carry?: { coins: number; skills: { collect: boolean } },
+): GameState {
   const rng = createRng(seed)
   return {
-    level: 0,
+    level,
     phase: 'placingMine',
-    board: generateLevel(0, rng),
+    board: generateLevel(level, rng),
     balls: [],
     tray: 0,
     nextBallId: 1,
     stats: createLevelStats(),
-    lifetimeScore: 0,
-    coins: 0,
-    skills: { collect: false },
+    coins: carry?.coins ?? 0,
+    skills: { collect: carry?.skills.collect ?? false },
     collectReadyAt: 0,
     time: 0,
     accumulator: 0,
@@ -68,7 +70,7 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
 
   for (const [n, i] of result.destroyed.entries()) {
     recordDestroyed(s.stats, 'mine')
-    s.stats.score += pointsForHit(result.destroyedKinds[n])
+    recordHit(s.stats, result.destroyedKinds[n])
     pushRevealed(s, i % s.board.size, Math.floor(i / s.board.size), events)
   }
   s.coins += result.silverDestroyed
@@ -166,22 +168,4 @@ export function collectBall(s: GameState, ballId: number): boolean {
   s.tray += 1
   s.collectReadyAt = s.time + CONFIG.COLLECT_COOLDOWN_S
   return true
-}
-
-export function nextLevel(s: GameState): void {
-  if (s.phase === 'finished' || !s.goldenFound) return
-  s.lifetimeScore += s.stats.score
-  if (s.level >= CONFIG.MAX_LEVEL) {
-    s.phase = 'finished'
-    return
-  }
-  s.level += 1
-  s.board = generateLevel(s.level, s.rng)
-  s.balls = []
-  s.tray = 0
-  s.stats = createLevelStats()
-  s.goldenFound = false
-  s.accumulator = 0
-  s.collectReadyAt = s.time
-  s.phase = 'placingMine'
 }

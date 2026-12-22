@@ -55,9 +55,9 @@
 
 **Interfaces:** `type Progress = { highestUnlocked: number; coins: number; skills: { collect: boolean }; lifetimeScore: number }`, `defaultProgress(): Progress`, `loadProgress(storage?: Storage): Progress` (removes legacy `maya.save`; invalid/blocked → default), `saveProgress(p: Progress, storage?: Storage): void` (never throws), `unlockAfter(p: Progress, level: number): Progress` (highestUnlocked = min(20, max(current, level + 1))).
 
-- [ ] **Step 1: Failing tests:** round trip; garbage / wrong version / out-of-range (highestUnlocked 25, negative coins, non-integers) → default; throwing `localStorage` getter → default load, silent save; legacy `maya.save` removed by `loadProgress`; `unlockAfter` caps at 20 and never decreases (replaying level 2 when 5 is unlocked keeps 5).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** Remove `save.ts` and its test; fix imports (UI wiring comes in Task 5 — keep the app compiling by temporarily loading `newGame` in `useGame` if needed). **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
-- [ ] **Step 5: Commit** `feat(persistence): progress record replaces board autosave`.
+- [x] **Step 1: Failing tests:** round trip; garbage / wrong version / out-of-range (highestUnlocked 25, negative coins, non-integers) → default; throwing `localStorage` getter → default load, silent save; legacy `maya.save` removed by `loadProgress`; `unlockAfter` caps at 20 and never decreases (replaying level 2 when 5 is unlocked keeps 5).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** Remove `save.ts` and its test; fix imports (UI wiring comes in Task 5 — keep the app compiling by temporarily loading `newGame` in `useGame` if needed). **Step 4: Run** `pnpm test && pnpm typecheck` → PASS.
+- [x] **Step 5: Commit** `feat(persistence): progress record replaces board autosave`.
 
 ### Task 4: Start any level with carried progress (`feature/level-select`)
 
@@ -65,24 +65,24 @@
 
 **Interfaces:** `newGame(seed: number, level = 0, carry?: { coins: number; skills: { collect: boolean }; lifetimeScore: number }): GameState`. `nextLevel` unchanged in behaviour (level 20 → finished).
 
-- [ ] **Step 1: Failing tests:** `newGame(7, 5, carry)` → level 5 board (white cells equal `numeralMask(5)`), phase `placingMine`, coins/skills/lifetimeScore from carry; default args equal previous behaviour; throws for level outside 0..20.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): start a game at any level with carried progress`.
+- [x] **Step 1: Failing tests:** `newGame(7, 5, carry)` → level 5 board (white cells equal `numeralMask(5)`), phase `placingMine`, coins/skills/lifetimeScore from carry; default args equal previous behaviour; throws for level outside 0..20.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): start a game at any level with carried progress`.
 
 ### Task 5: Level selector UI and wiring (`feature/level-select`)
 
 **Files:** Create `src/ui/LevelSelect.tsx`, `src/render/numeralThumb.ts` (pure: `numeralThumbPixels(level, px): Uint8Array` downsampled mask) + test `tests/render/numeralThumb.test.ts`. Modify `src/ui/useGame.ts`, `src/ui/Hud.tsx`, `src/App.tsx`.
 
-- [ ] **Step 1: Failing test** for `numeralThumbPixels`: length px², level 0 non-empty, level 1 has fewer lit pixels than level 19, deterministic.
-- [ ] **Step 2: Run** → FAIL; implement the helper → PASS.
-- [ ] **Step 3: UI:**
+- [x] **Step 1: Failing test** for `numeralThumbPixels`: length px², level 0 non-empty, level 1 has fewer lit pixels than level 19, deterministic.
+- [x] **Step 2: Run** → FAIL; implement the helper → PASS.
+- [x] **Step 3: UI:**
   - App shows `LevelSelect` when no level is active (on open). Grid of 21 tiles (canvas thumbnails from the helper, white glyph on dark stone), label "Nivel N". Selectable if `level <= highestUnlocked`; frontier tile (== highestUnlocked) highlighted gold; locked dimmed and disabled. Shows coins and lifetime score. Title "Elige un nivel".
   - Choosing a level → `newGame(Date.now() >>> 0, level, carry from progress)`, camera reset to whole board.
   - `useGame`: load progress on mount (`loadProgress`), no board load/save. On `levelComplete` → `progress = unlockAfter(progress, level)` + save. On coin change / skill purchase → save. On leaving a level ("Niveles"), level complete, and `pagehide` → add the level's unsaved score delta to `lifetimeScore` and save (avoid double counting: track the score already credited).
   - HUD: "Niveles" button (disabled while ceremony locked). Golden panel: "Siguiente nivel", "Seguir rompiendo", "Niveles". Closing screen button → "Niveles" (back to selector).
-- [ ] **Step 4: Verify** `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS.
-- [ ] **Step 5: Manual browser check** (controller, headless Chrome on :5173 with isolated storage): selector on open; level 0 only unlocked on a fresh profile; play → rig golden break → level 1 unlocked and persisted across reload; reload starts at selector (no board resume); "Niveles" mid-level keeps coins; replay level 0 keeps highestUnlocked.
-- [ ] **Step 6: Commit** `feat(ui): level selector and fresh game per visit`.
+- [x] **Step 4: Verify** `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS.
+- [x] **Step 5: Manual browser check** (controller, headless Chrome on :5173 with isolated storage): selector on open; level 0 only unlocked on a fresh profile; play → rig golden break → level 1 unlocked and persisted across reload; reload starts at selector (no board resume); "Niveles" mid-level keeps coins; replay level 0 keeps highestUnlocked.
+- [x] **Step 6: Commit** `feat(ui): level selector and fresh game per visit`.
 
 ### Task 6: Close out
 - [ ] Per branch: whole-branch review, push, PR (`update/hit-rules` → develop; `feature/level-select` → base `update/hit-rules`). No merge without user confirmation.
