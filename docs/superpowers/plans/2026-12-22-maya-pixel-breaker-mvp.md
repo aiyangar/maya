@@ -111,16 +111,16 @@
 - Consumes: `createBoard`, `numeralMask`, `Rng`.
 - Produces: `colourWeights(level: number): number[]` (length 7, sums to 1), `generateLevel(level: number, rng: Rng): Board` (white glyph, colours by weight, silver at `SILVER_RATE`, no golden, all `revealed = 0`).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Weights sum to 1 (±1e-9) for every level.
   - Level 0: weight[0] > weight[6]; level 20: weight[6] > weight[0].
   - Expected colour Σ n·w(n) strictly increases from level 0 to 20.
   - `generateLevel(7, rng)`: white cells equal `numeralMask(7)`; no Empty and no Golden cells; silver count within 0.5% ± 0.3% of non-white cells; nothing revealed.
   - Same seed → identical `kind` arrays.
-- [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): level generation with level-scaled colour distribution`.
+- [x] **Step 2: Run** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): level generation with level-scaled colour distribution`.
 
 ### Task 4: Mine and golden placement
 
