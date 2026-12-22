@@ -60,7 +60,10 @@ const explosive: BallBehavior = {
     for (let ny = y - 1; ny <= y + 1; ny++) {
       for (let nx = x - 1; nx <= x + 1; nx++) {
         if ((nx === x && ny === y) || !inBounds(board, nx, ny)) continue
-        if (board.kind[idx(board, nx, ny)] === Cell.Empty) continue
+        const n = idx(board, nx, ny)
+        if (board.kind[n] === Cell.Empty) continue
+        // The golden pixel only breaks on a direct hit; a blast may reveal it but never break it.
+        if (board.kind[n] === Cell.Golden && board.revealed[n] === 1) continue
         hits.push(hitCell(board, nx, ny, ball.damage))
       }
     }
