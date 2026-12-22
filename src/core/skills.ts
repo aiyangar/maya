@@ -1,106 +1,173 @@
-export type SkillId = 'collect' | 'timeBoost' | 'redStrength' | 'redSpeed' | 'piercing' | 'explosive'
+export type BallKindId = 'red' | 'piercing' | 'explosive'
+
+type Track = 'speed' | 'strength'
+
+type FlagId = 'collect' | 'timeBoost' | 'piercing' | 'explosive'
+
+export type NodeId = FlagId | `${Track}:${BallKindId}`
 
 export type SkillState = {
   collect: boolean
   timeBoost: boolean
-  redStrength: number
-  redSpeed: number
   piercing: boolean
   explosive: boolean
+  speed: Record<BallKindId, number>
+  strength: Record<BallKindId, number>
 }
 
-export type SkillEntry = {
-  id: SkillId
-  branch: 'general' | 'red' | 'piercing' | 'explosive'
+export type SkillNode = {
+  id: NodeId
+  trunk: 'general' | 'balls'
   name: string
-  description: string
   costs: number[]
+  requires: NodeId[]
+  describe(level: number): string
+  layout: { col: number; row: number }
 }
 
-export const SKILLS: readonly SkillEntry[] = [
+export const BALL_KINDS: readonly BallKindId[] = ['red', 'piercing', 'explosive']
+
+export function levelMultiplier(level: number): number {
+  return 1 + 0.75 * level
+}
+
+const fmtNum = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 2 })
+
+const BALL_COL: Record<BallKindId, number> = { red: 0, piercing: 1, explosive: 2 }
+const BALL_NAME: Record<BallKindId, string> = { red: 'básica', piercing: 'penetrante', explosive: 'explosiva' }
+const TRACK_COSTS: Record<BallKindId, number[]> = {
+  red: [5, 10, 20, 40],
+  piercing: [8, 15, 30, 60],
+  explosive: [8, 15, 30, 60],
+}
+
+function describeStrength(kind: BallKindId, level: number): string {
+  const mult = fmtNum(levelMultiplier(level))
+  if (kind === 'piercing') return `Fuerza ${fmtNum(2 + 0.75 * level)}`
+  if (kind === 'explosive') return `Cada celda de la explosión baja ${mult} colores`
+  return `Baja ${mult} colores por golpe`
+}
+
+function trackNodes(kind: BallKindId): SkillNode[] {
+  const requires: NodeId[] = kind === 'red' ? [] : [kind]
+  const col = BALL_COL[kind]
+  return [
+    {
+      id: `speed:${kind}`,
+      trunk: 'balls',
+      name: `Velocidad (${BALL_NAME[kind]})`,
+      costs: TRACK_COSTS[kind],
+      requires,
+      describe: (level) => `Se mueve ×${fmtNum(levelMultiplier(level))}`,
+      layout: { col, row: -1 },
+    },
+    {
+      id: `strength:${kind}`,
+      trunk: 'balls',
+      name: `Fuerza (${BALL_NAME[kind]})`,
+      costs: TRACK_COSTS[kind],
+      requires,
+      describe: (level) => describeStrength(kind, level),
+      layout: { col, row: 1 },
+    },
+  ]
+}
+
+export const SKILL_NODES: readonly SkillNode[] = [
   {
     id: 'collect',
-    branch: 'general',
+    trunk: 'general',
     name: 'Recoger',
-    description: 'Devuelve a tu mano una bolita al azar. Clic derecho para usarla. Espera 10 s.',
     costs: [3],
+    requires: [],
+    describe: () => 'Devuelve a tu mano una bolita al azar. Clic derecho para usarla. Espera 10 s.',
+    layout: { col: 0, row: 0 },
   },
   {
     id: 'timeBoost',
-    branch: 'general',
+    trunk: 'general',
     name: 'Acelerar tiempo',
-    description: 'Durante 6 s el tiempo corre ×10. Espera 60 s.',
     costs: [8],
-  },
-  {
-    id: 'redStrength',
-    branch: 'red',
-    name: 'Fuerza',
-    description: 'Las bolitas rojas bajan más colores por golpe.',
-    costs: [5, 10, 20],
-  },
-  {
-    id: 'redSpeed',
-    branch: 'red',
-    name: 'Velocidad',
-    description: 'Las bolitas rojas se mueven más rápido.',
-    costs: [5, 10, 20],
+    requires: ['collect'],
+    describe: () => 'Durante 6 s el tiempo corre ×10. Espera 60 s.',
+    layout: { col: 0, row: 1 },
   },
   {
     id: 'piercing',
-    branch: 'piercing',
+    trunk: 'balls',
     name: 'Bolita penetrante',
-    description: 'Atraviesa bloques revelados gastando su fuerza.',
     costs: [10],
+    requires: [],
+    describe: () => 'Atraviesa bloques revelados gastando su fuerza.',
+    layout: { col: 1, row: 0 },
   },
   {
     id: 'explosive',
-    branch: 'explosive',
+    trunk: 'balls',
     name: 'Bolita explosiva',
-    description: 'Su golpe alcanza a las 8 celdas vecinas.',
     costs: [15],
+    requires: ['piercing'],
+    describe: () => 'Su golpe alcanza a las 8 celdas vecinas.',
+    layout: { col: 2, row: 0 },
   },
+  ...BALL_KINDS.flatMap(trackNodes),
 ]
-
-export const deliveredSkills: ReadonlySet<SkillId> = new Set<SkillId>(['collect', 'timeBoost', 'redStrength', 'redSpeed', 'piercing', 'explosive'])
 
 export function defaultSkills(): SkillState {
   return {
     collect: false,
     timeBoost: false,
-    redStrength: 1,
-    redSpeed: 1,
     piercing: false,
     explosive: false,
+    speed: { red: 0, piercing: 0, explosive: 0 },
+    strength: { red: 0, piercing: 0, explosive: 0 },
   }
 }
 
-export function skillLevel(s: SkillState, id: SkillId): number {
-  const v = s[id]
-  return typeof v === 'boolean' ? (v ? 1 : 0) : v
+export function cloneSkills(s: SkillState): SkillState {
+  return { ...s, speed: { ...s.speed }, strength: { ...s.strength } }
 }
 
-function entryFor(id: SkillId): SkillEntry {
-  return SKILLS.find((e) => e.id === id)!
+function parseTrack(id: NodeId): [Track, BallKindId] | null {
+  const [track, kind] = id.split(':')
+  return kind ? [track as Track, kind as BallKindId] : null
 }
 
-export function nextCost(s: SkillState, id: SkillId): number | null {
-  const v = s[id]
-  const costs = entryFor(id).costs
-  const bought = typeof v === 'boolean' ? (v ? 1 : 0) : v - 1
-  return costs[bought] ?? null
+function nodeFor(id: NodeId): SkillNode {
+  return SKILL_NODES.find((n) => n.id === id)!
 }
 
-export function canBuy(s: SkillState, id: SkillId, coins: number): boolean {
+export function nodeLevel(s: SkillState, id: NodeId): number {
+  const t = parseTrack(id)
+  if (t) return s[t[0]][t[1]]
+  return s[id as FlagId] ? 1 : 0
+}
+
+export function maxLevel(id: NodeId): number {
+  return nodeFor(id).costs.length
+}
+
+export function isUnlocked(s: SkillState, id: NodeId): boolean {
+  return nodeFor(id).requires.every((r) => nodeLevel(s, r) > 0)
+}
+
+export function nextCost(s: SkillState, id: NodeId): number | null {
+  return nodeFor(id).costs[nodeLevel(s, id)] ?? null
+}
+
+export function canBuy(s: SkillState, id: NodeId, coins: number): boolean {
   const cost = nextCost(s, id)
-  return cost !== null && coins >= cost
+  return cost !== null && coins >= cost && isUnlocked(s, id)
 }
 
-export function buy(s: SkillState, id: SkillId): SkillState {
-  const v = s[id]
-  return { ...s, [id]: typeof v === 'boolean' ? true : v + 1 }
+export function buy(s: SkillState, id: NodeId): SkillState {
+  const next = cloneSkills(s)
+  const t = parseTrack(id)
+  if (t) next[t[0]][t[1]] += 1
+  else next[id as FlagId] = true
+  return next
 }
 
 export function sameSkills(a: SkillState, b: SkillState): boolean {
-  return (Object.keys(a) as SkillId[]).every((k) => a[k] === b[k])
+  return SKILL_NODES.every((n) => nodeLevel(a, n.id) === nodeLevel(b, n.id))
 }

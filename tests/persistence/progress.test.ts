@@ -16,8 +16,16 @@ function memoryStorage(): Storage {
   }
 }
 
-const skillsV2 = { ...defaultSkills(), collect: true, redStrength: 3, piercing: true }
-const valid = { version: 2, highestUnlocked: 7, coins: 12, skills: skillsV2, lifetimeScore: 3400 }
+const skillsV3 = {
+  ...defaultSkills(),
+  collect: true,
+  piercing: true,
+  speed: { red: 1, piercing: 4, explosive: 0 },
+  strength: { red: 2, piercing: 0, explosive: 0 },
+}
+const valid = { version: 3, highestUnlocked: 7, coins: 12, skills: skillsV3, lifetimeScore: 3400 }
+const skillsV2 = { collect: true, timeBoost: false, redStrength: 4, redSpeed: 2, piercing: true, explosive: false }
+const validV2 = { version: 2, highestUnlocked: 7, coins: 12, skills: skillsV2, lifetimeScore: 3400 }
 const validV1 = { version: 1, highestUnlocked: 7, coins: 12, skills: { collect: true }, lifetimeScore: 3400 }
 
 describe('progress persistence', () => {
@@ -32,13 +40,46 @@ describe('progress persistence', () => {
 
   it('round-trips saved progress', () => {
     const st = memoryStorage()
-    const p = { highestUnlocked: 7, coins: 12, skills: skillsV2, lifetimeScore: 3400 }
+    const p = { highestUnlocked: 7, coins: 12, skills: skillsV3, lifetimeScore: 3400 }
     saveProgress(p, st)
-    expect(JSON.parse(st.getItem('maya.progress')!).version).toBe(2)
+    expect(JSON.parse(st.getItem('maya.progress')!).version).toBe(3)
     expect(loadProgress(st)).toEqual(p)
   })
 
-  it('migrates v1 progress to v2 keeping collect and defaulting the rest', () => {
+  it('migrates v2 progress turning red multipliers into levels and keeping purchases and coins', () => {
+    const st = memoryStorage()
+    st.setItem('maya.progress', JSON.stringify(validV2))
+    expect(loadProgress(st)).toEqual({
+      highestUnlocked: 7,
+      coins: 12,
+      skills: {
+        collect: true,
+        timeBoost: false,
+        piercing: true,
+        explosive: false,
+        speed: { red: 1, piercing: 0, explosive: 0 },
+        strength: { red: 3, piercing: 0, explosive: 0 },
+      },
+      lifetimeScore: 3400,
+    })
+  })
+
+  it('falls back to default skills when v2 skills are invalid, keeping the rest', () => {
+    const badSkills: unknown[] = [
+      { ...skillsV2, redStrength: 5 },
+      { ...skillsV2, redSpeed: 0 },
+      { ...skillsV2, redSpeed: 1.5 },
+      { ...skillsV2, piercing: 'yes' },
+      null,
+    ]
+    for (const skills of badSkills) {
+      const st = memoryStorage()
+      st.setItem('maya.progress', JSON.stringify({ ...validV2, skills }))
+      expect(loadProgress(st)).toEqual({ highestUnlocked: 7, coins: 12, skills: defaultSkills(), lifetimeScore: 3400 })
+    }
+  })
+
+  it('migrates v1 progress to v3 keeping collect and defaulting the rest', () => {
     const st = memoryStorage()
     st.setItem('maya.progress', JSON.stringify(validV1))
     expect(loadProgress(st)).toEqual({
@@ -55,13 +96,16 @@ describe('progress persistence', () => {
     expect(loadProgress(st)).toEqual(defaultProgress())
   })
 
-  it('falls back to default skills when v2 skills are invalid, keeping the rest', () => {
+  it('falls back to default skills when v3 skills are invalid, keeping the rest', () => {
     const badSkills: unknown[] = [
-      { ...skillsV2, redStrength: 5 },
-      { ...skillsV2, redSpeed: 0 },
-      { ...skillsV2, redSpeed: 1.5 },
-      { ...skillsV2, piercing: 'yes' },
-      { ...skillsV2, explosive: 1 },
+      { ...skillsV3, piercing: 'yes' },
+      { ...skillsV3, explosive: 1 },
+      { ...skillsV3, speed: { red: 5, piercing: 0, explosive: 0 } },
+      { ...skillsV3, speed: { red: 1, piercing: 0 } },
+      { ...skillsV3, strength: { red: -1, piercing: 0, explosive: 0 } },
+      { ...skillsV3, strength: { red: 1.5, piercing: 0, explosive: 0 } },
+      { ...skillsV3, strength: null },
+      { ...skillsV2 },
       { collect: true },
       null,
     ]
@@ -77,7 +121,7 @@ describe('progress persistence', () => {
       'not json{',
       'null',
       '[]',
-      { ...valid, version: 3 },
+      { ...valid, version: 4 },
       { ...valid, version: undefined },
       { ...valid, highestUnlocked: 25 },
       { ...valid, highestUnlocked: -1 },
@@ -143,7 +187,7 @@ describe('unlockAfter', () => {
   })
 
   it('does not mutate its input and keeps other fields', () => {
-    const p = { highestUnlocked: 1, coins: 4, skills: skillsV2, lifetimeScore: 9 }
+    const p = { highestUnlocked: 1, coins: 4, skills: skillsV3, lifetimeScore: 9 }
     const q = unlockAfter(p, 1)
     expect(p.highestUnlocked).toBe(1)
     expect(q).toEqual({ ...p, highestUnlocked: 2 })
@@ -160,7 +204,7 @@ describe('loadProgress legacy cleanup', () => {
     expect(loadProgress(st)).toEqual({
       highestUnlocked: 7,
       coins: 12,
-      skills: skillsV2,
+      skills: skillsV3,
       lifetimeScore: 3400,
     })
   })

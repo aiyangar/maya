@@ -1,14 +1,10 @@
 import { useEffect } from 'react'
-import { SKILLS, canBuy, deliveredSkills, nextCost, skillLevel } from '../core/skills'
-import type { SkillEntry, SkillId, SkillState } from '../core/skills'
+import { SKILL_NODES, canBuy, isUnlocked, maxLevel, nextCost, nodeLevel } from '../core/skills'
+import type { NodeId, SkillNode, SkillState } from '../core/skills'
 
-type Branch = SkillEntry['branch']
-
-const BRANCHES: { id: Branch; label: string }[] = [
+const TRUNKS: { id: SkillNode['trunk']; label: string }[] = [
   { id: 'general', label: 'General' },
-  { id: 'red', label: 'Bolita roja' },
-  { id: 'piercing', label: 'Penetrante' },
-  { id: 'explosive', label: 'Explosiva' },
+  { id: 'balls', label: 'Bolitas' },
 ]
 
 const fmt = (n: number) => n.toLocaleString('es')
@@ -19,35 +15,42 @@ const button =
 type SkillTreeProps = {
   coins: number
   skills: SkillState
-  onBuy(id: SkillId): void
+  onBuy(id: NodeId): void
   onClose(): void
 }
 
 function SkillCard({
-  entry,
+  node,
   coins,
   skills,
   onBuy,
 }: {
-  entry: SkillEntry
+  node: SkillNode
   coins: number
   skills: SkillState
-  onBuy(id: SkillId): void
+  onBuy(id: NodeId): void
 }) {
-  const cost = nextCost(skills, entry.id)
-  const leveled = typeof skills[entry.id] === 'number'
+  const cost = nextCost(skills, node.id)
+  const level = nodeLevel(skills, node.id)
+  const max = maxLevel(node.id)
+  const leveled = max > 1
+  const unlocked = isUnlocked(skills, node.id)
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-black/45 p-3 text-xs">
+    <div className={`flex flex-col gap-2 rounded-lg bg-black/45 p-3 text-xs ${unlocked ? '' : 'opacity-50'}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm text-white/90">{entry.name}</span>
-        {leveled && <span className="tabular-nums text-white/60">Nivel ×{skillLevel(skills, entry.id)}</span>}
+        <span className="text-sm text-white/90">{node.name}</span>
+        {leveled && (
+          <span className="tabular-nums text-white/60">
+            [{level}/{max}]
+          </span>
+        )}
       </div>
-      <p className="text-white/60">{entry.description}</p>
+      <p className="text-white/60">{node.describe(cost === null ? level : level + 1)}</p>
       {cost === null ? (
         <span className="text-amber-200/80">{leveled ? 'Máximo' : 'Comprada'}</span>
       ) : (
-        <button className={button} disabled={!canBuy(skills, entry.id, coins)} onClick={() => onBuy(entry.id)}>
-          Comprar ({fmt(cost)} monedas)
+        <button className={button} disabled={!canBuy(skills, node.id, coins)} onClick={() => onBuy(node.id)}>
+          {unlocked ? `Comprar (${fmt(cost)} monedas)` : 'Bloqueada'}
         </button>
       )}
     </div>
@@ -63,10 +66,7 @@ export function SkillTree({ coins, skills, onBuy, onClose }: SkillTreeProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const columns = BRANCHES.map((b) => ({
-    ...b,
-    entries: SKILLS.filter((e) => e.branch === b.id && deliveredSkills.has(e.id)),
-  })).filter((c) => c.entries.length > 0)
+  const columns = TRUNKS.map((t) => ({ ...t, nodes: SKILL_NODES.filter((n) => n.trunk === t.id) }))
 
   return (
     <div className="absolute inset-0 overflow-y-auto bg-black/60 backdrop-blur-sm select-none">
@@ -84,8 +84,8 @@ export function SkillTree({ coins, skills, onBuy, onClose }: SkillTreeProps) {
           {columns.map((c) => (
             <section key={c.id} className="flex w-56 flex-col gap-3">
               <h2 className="text-xs tracking-wider text-white/55 uppercase">{c.label}</h2>
-              {c.entries.map((e) => (
-                <SkillCard key={e.id} entry={e} coins={coins} skills={skills} onBuy={onBuy} />
+              {c.nodes.map((n) => (
+                <SkillCard key={n.id} node={n} coins={coins} skills={skills} onBuy={onBuy} />
               ))}
             </section>
           ))}

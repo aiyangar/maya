@@ -1,6 +1,6 @@
 import { CONFIG } from '../core/config'
 import { defaultSkills } from '../core/skills'
-import type { SkillState } from '../core/skills'
+import type { BallKindId, SkillState } from '../core/skills'
 
 export type Progress = {
   highestUnlocked: number
@@ -11,7 +11,7 @@ export type Progress = {
 
 const PROGRESS_KEY = 'maya.progress'
 const LEGACY_SAVE_KEY = 'maya.save'
-const PROGRESS_VERSION = 2
+const PROGRESS_VERSION = 3
 
 export function defaultProgress(): Progress {
   return { highestUnlocked: 0, coins: 0, skills: defaultSkills(), lifetimeScore: 0 }
@@ -21,23 +21,50 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
-const isLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4
+const isMultiplier = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4
+const isTrackLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4
 
-function parseSkills(v: unknown): SkillState {
-  const d = defaultSkills()
-  if (!isObj(v)) return d
-  const { collect, timeBoost, redStrength, redSpeed, piercing, explosive } = v
+function parseTrack(v: unknown): Record<BallKindId, number> | null {
+  if (!isObj(v)) return null
+  const { red, piercing, explosive } = v
+  if (!isTrackLevel(red) || !isTrackLevel(piercing) || !isTrackLevel(explosive)) return null
+  return { red, piercing, explosive }
+}
+
+type Flags = Pick<SkillState, 'collect' | 'timeBoost' | 'piercing' | 'explosive'>
+
+function parseFlags(v: Record<string, unknown>): Flags | null {
+  const { collect, timeBoost, piercing, explosive } = v
   if (
     typeof collect !== 'boolean' ||
     typeof timeBoost !== 'boolean' ||
     typeof piercing !== 'boolean' ||
-    typeof explosive !== 'boolean' ||
-    !isLevel(redStrength) ||
-    !isLevel(redSpeed)
+    typeof explosive !== 'boolean'
   ) {
-    return d
+    return null
   }
-  return { collect, timeBoost, redStrength, redSpeed, piercing, explosive }
+  return { collect, timeBoost, piercing, explosive }
+}
+
+function parseSkillsV3(v: unknown): SkillState {
+  if (!isObj(v)) return defaultSkills()
+  const flags = parseFlags(v)
+  const speed = parseTrack(v.speed)
+  const strength = parseTrack(v.strength)
+  if (!flags || !speed || !strength) return defaultSkills()
+  return { ...flags, speed, strength }
+}
+
+function parseSkillsV2(v: unknown): SkillState {
+  const d = defaultSkills()
+  if (!isObj(v)) return d
+  const flags = parseFlags(v)
+  if (!flags || !isMultiplier(v.redSpeed) || !isMultiplier(v.redStrength)) return d
+  return {
+    ...flags,
+    speed: { ...d.speed, red: v.redSpeed - 1 },
+    strength: { ...d.strength, red: v.redStrength - 1 },
+  }
 }
 
 function parseProgress(raw: string): Progress | null {
@@ -47,7 +74,7 @@ function parseProgress(raw: string): Progress | null {
   } catch {
     return null
   }
-  if (!isObj(data) || (data.version !== 1 && data.version !== PROGRESS_VERSION)) return null
+  if (!isObj(data) || (data.version !== 1 && data.version !== 2 && data.version !== PROGRESS_VERSION)) return null
   const { highestUnlocked, coins, skills, lifetimeScore } = data
   if (!isCount(highestUnlocked) || highestUnlocked > CONFIG.MAX_LEVEL) return null
   if (!isCount(coins) || !isCount(lifetimeScore)) return null
@@ -55,7 +82,8 @@ function parseProgress(raw: string): Progress | null {
     if (!isObj(skills) || typeof skills.collect !== 'boolean') return null
     return { highestUnlocked, coins, skills: { ...defaultSkills(), collect: skills.collect }, lifetimeScore }
   }
-  return { highestUnlocked, coins, skills: parseSkills(skills), lifetimeScore }
+  const parsed = data.version === 2 ? parseSkillsV2(skills) : parseSkillsV3(skills)
+  return { highestUnlocked, coins, skills: parsed, lifetimeScore }
 }
 
 function removeLegacySave(st: Storage | undefined): void {

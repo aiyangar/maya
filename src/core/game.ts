@@ -10,8 +10,8 @@ import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
-import { buy, canBuy, defaultSkills, nextCost } from './skills'
-import type { SkillId, SkillState } from './skills'
+import { buy, canBuy, cloneSkills, defaultSkills, levelMultiplier, nextCost } from './skills'
+import type { NodeId, SkillState } from './skills'
 import type { Rng } from './rng'
 import type { Board } from './types'
 
@@ -51,7 +51,7 @@ export function newGame(
     nextBallId: 1,
     stats: createLevelStats(),
     coins: carry?.coins ?? 0,
-    skills: carry ? { ...carry.skills } : defaultSkills(),
+    skills: carry ? cloneSkills(carry.skills) : defaultSkills(),
     collectReadyAtReal: 0,
     time: 0,
     accumulator: 0,
@@ -95,9 +95,12 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
   return events
 }
 
+const redSpeed = (sk: SkillState) => CONFIG.BALL_SPEED * levelMultiplier(sk.speed.red)
+const redDamage = (sk: SkillState) => 1 + sk.strength.red
+
 function ballFor(s: GameState, kind: BallKind, x: number, y: number, angleRad: number): Ball | null {
   if (kind === 'red') {
-    return makeBall(s.nextBallId, x, y, angleRad, CONFIG.BALL_SPEED * s.skills.redSpeed, s.skills.redStrength)
+    return makeBall(s.nextBallId, x, y, angleRad, redSpeed(s.skills), redDamage(s.skills))
   }
   if (!s.skills[kind]) return null
   const damage = kind === 'piercing' ? CONFIG.PIERCING_STRENGTH : CONFIG.EXPLOSIVE_DAMAGE
@@ -184,14 +187,14 @@ export function tick(s: GameState, dtSeconds: number, maxDt: number = CONFIG.MAX
   return events
 }
 
-export function buySkill(s: GameState, id: SkillId): boolean {
+export function buySkill(s: GameState, id: NodeId): boolean {
   if (!canBuy(s.skills, id, s.coins)) return false
   s.coins -= nextCost(s.skills, id)!
   s.skills = buy(s.skills, id)
-  if (id === 'redStrength') {
-    for (const b of s.balls) if (b.kind === 'red') b.damage = s.skills.redStrength
-  } else if (id === 'redSpeed') {
-    const target = CONFIG.BALL_SPEED * s.skills.redSpeed
+  if (id === 'strength:red') {
+    for (const b of s.balls) if (b.kind === 'red') b.damage = redDamage(s.skills)
+  } else if (id === 'speed:red') {
+    const target = redSpeed(s.skills)
     for (const b of s.balls) {
       const mag = Math.hypot(b.vx, b.vy)
       if (b.kind !== 'red' || mag === 0) continue

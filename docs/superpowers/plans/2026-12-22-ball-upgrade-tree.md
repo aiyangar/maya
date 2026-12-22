@@ -38,9 +38,9 @@
 - `type SkillNode = { id: NodeId; trunk: 'general' | 'balls'; name: string; costs: number[]; requires: NodeId[]; describe(level: number): string; layout: { col: number; row: number } }` (`row` negative above the ball row, positive below; for tracks the UI expands one cell per level).
 - `SKILL_NODES`, `defaultSkills()`, `nodeLevel(s, id): number` (booleans 0/1; tracks 0..4; red ball is always owned), `maxLevel(id)`, `isUnlocked(s, id): boolean` (every `requires` node owned; a ball track requires its ball — red is always owned), `nextCost(s, id): number | null`, `canBuy(s, id, coins)`, `buy(s, id)`, `sameSkills(a, b)`, `levelMultiplier(n) = 1 + 0.75n`.
 - `buySkill(s, id: NodeId)` in game.ts.
-- [ ] **Step 1: Failing tests:** costs per Global Constraints; Explosiva locked until Penetrante; Acelerar locked until Recoger; speed:piercing locked until piercing owned; track nextCost walks 8/15/30/60/null; v2 migration (Review Focus 3) and v1 migration; invalid v3 → default skills keeping other fields.
-- [ ] **Step 2–4:** RED → implement → GREEN (`pnpm test && pnpm typecheck`). Remove old `redStrength`/`redSpeed` ids everywhere (UI may temporarily show nothing new — Task 3 rebuilds the screen; keep the app compiling).
-- [ ] **Step 5: Commit** `feat(core): node-based skill catalogue with prerequisites and progress v3`.
+- [x] **Step 1: Failing tests:** costs per Global Constraints; Explosiva locked until Penetrante; Acelerar locked until Recoger; speed:piercing locked until piercing owned; track nextCost walks 8/15/30/60/null; v2 migration (Review Focus 3) and v1 migration; invalid v3 → default skills keeping other fields.
+- [x] **Step 2–4:** RED → implement → GREEN (`pnpm test && pnpm typecheck`). Remove old `redStrength`/`redSpeed` ids everywhere (UI may temporarily show nothing new — Task 3 rebuilds the screen; keep the app compiling).
+- [x] **Step 5: Commit** `feat(core): node-based skill catalogue with prerequisites and progress v3`.
 
 ### Task 2: Quarter-unit damage and per-kind upgrades
 
