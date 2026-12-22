@@ -95,8 +95,8 @@
 ### Task 6: Multi-colour damage scoring (`feature/red-ball-upgrades`)
 
 **Files:** Modify `src/core/types.ts` (`HitResult.colourAfter: number`), `src/core/board.ts`, `src/core/progress.ts` (`pointsForDrop(before, after)`), `src/core/game.ts`; tests.
-- [ ] **Step 1: Failing tests:** revealed violet hit with damage 3 → drop to green, `colourAfter` 4, points 8+7+6 = 21; damage ≥ colour → break, points Σ down to red; reveal hit points n+1 (unchanged).
-- [ ] **Step 2–4:** RED → implement → GREEN. **Step 5: Commit** `update(core): score every colour peeled by a hit`.
+- [x] **Step 1: Failing tests:** revealed violet hit with damage 3 → drop to green, `colourAfter` 4, points 8+7+6 = 21; damage ≥ colour → break, points Σ down to red; reveal hit points n+1 (unchanged).
+- [x] **Step 2–4:** RED → implement → GREEN. **Step 5: Commit** `update(core): score every colour peeled by a hit`.
 
 ### Task 7: Red Fuerza and Velocidad (`feature/red-ball-upgrades`)
 

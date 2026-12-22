@@ -156,6 +156,22 @@ describe('hit rules', () => {
     expect(board.kind[idx(board, 5, 5)]).toBe(Cell.Empty)
   })
 
+  it('reports the colour after a multi-colour drop', () => {
+    const board = boardWith(Cell.Violet)
+    board.revealed[idx(board, 5, 5)] = 1
+    const r = applyHit(board, 5, 5, 3)
+    expect(r.outcome).toBe('drop')
+    expect(r.colourAfter).toBe(Cell.Green)
+  })
+
+  it('reports colourAfter Empty on break and unchanged on reveal', () => {
+    const broken = boardWith(Cell.Yellow)
+    broken.revealed[idx(broken, 5, 5)] = 1
+    expect(applyHit(broken, 5, 5, 3).colourAfter).toBe(Cell.Empty)
+    const revealed = boardWith(Cell.Orange)
+    expect(applyHit(revealed, 5, 5, 3).colourAfter).toBe(Cell.Orange)
+  })
+
   it('throws when hitting an empty cell', () => {
     const board = createBoard(10)
     expect(() => applyHit(board, 1, 1, 1)).toThrow()

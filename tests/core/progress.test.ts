@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Cell } from '../../src/core/types'
-import { createLevelStats, fibThreshold, pointsForHit, recordDestroyed, recordHit } from '../../src/core/progress'
+import { createLevelStats, fibThreshold, pointsForDrop, pointsForHit, recordDestroyed, recordHit } from '../../src/core/progress'
 
 describe('fibThreshold', () => {
   it('returns the Fibonacci sequence starting at 1, 2', () => {
@@ -51,6 +51,24 @@ describe('pointsForHit', () => {
 
   it('awards nothing for white, silver, golden and empty', () => {
     for (const k of [Cell.White, Cell.Silver, Cell.Golden, Cell.Empty]) expect(pointsForHit(k)).toBe(0)
+  })
+})
+
+describe('pointsForDrop', () => {
+  it('sums every colour peeled', () => {
+    expect(pointsForDrop(Cell.Violet, Cell.Green)).toBe(8 + 7 + 6)
+  })
+
+  it('sums down to red when the cell breaks', () => {
+    expect(pointsForDrop(Cell.Yellow, Cell.Empty)).toBe(4 + 3 + 2)
+  })
+
+  it('matches pointsForHit for a single colour drop', () => {
+    for (let c = 1; c <= 7; c++) expect(pointsForDrop(c, c - 1)).toBe(pointsForHit(c))
+  })
+
+  it('awards nothing for non-colour kinds', () => {
+    for (const k of [Cell.White, Cell.Silver, Cell.Golden, Cell.Empty]) expect(pointsForDrop(k, 0)).toBe(0)
   })
 })
 

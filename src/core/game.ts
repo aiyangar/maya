@@ -6,7 +6,7 @@ import { CONFIG } from './config'
 import type { GameEvent } from './events'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
-import { createLevelStats, recordDestroyed, recordHit } from './progress'
+import { createLevelStats, recordDestroyed, recordDrop, recordHit } from './progress'
 import type { LevelStats } from './progress'
 import { createRng, nextInt } from './rng'
 import { buy, canBuy, defaultSkills, nextCost } from './skills'
@@ -103,7 +103,7 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
   for (let i = 0; i < edgeBounces; i++) events.push({ type: 'edge' })
 
   for (const { cx: x, cy: y, result } of collisions) {
-    const { outcome, colourBefore } = result
+    const { outcome, colourBefore, colourAfter } = result
     if (outcome === 'white') {
       events.push({ type: 'white', x, y })
       continue
@@ -117,13 +117,14 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       continue
     }
     if (outcome === 'hit' || outcome === 'drop') {
-      recordHit(s.stats, colourBefore)
+      if (outcome === 'hit') recordHit(s.stats, colourBefore)
+      else recordDrop(s.stats, colourBefore, colourAfter)
       events.push({ type: outcome, x, y, colour: colourBefore })
       continue
     }
 
     if (outcome === 'break') {
-      recordHit(s.stats, colourBefore)
+      recordDrop(s.stats, colourBefore, colourAfter)
       events.push({ type: 'break', x, y, colour: colourBefore })
     } else if (outcome === 'golden') {
       events.push({ type: 'golden', x, y })
