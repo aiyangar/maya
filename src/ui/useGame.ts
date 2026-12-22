@@ -5,8 +5,8 @@ import type { GameEvent } from '../core/events'
 import { buySkill, collectRandomBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
 import { findRevealedGolden } from '../core/predict'
-import { buy, canBuy, nextCost, sameSkills } from '../core/skills'
-import type { SkillId } from '../core/skills'
+import { buy, canBuy, cloneSkills, nextCost, sameSkills } from '../core/skills'
+import type { NodeId } from '../core/skills'
 import { creditScore, loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
 import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
@@ -103,7 +103,7 @@ function availableKind(s: GameState, kind: BallKind): BallKind {
 function startState(level: number, p: Progress): GameState {
   return newGame(Date.now() >>> 0, level, {
     coins: p.coins,
-    skills: { ...p.skills },
+    skills: cloneSkills(p.skills),
   })
 }
 
@@ -152,7 +152,7 @@ export function useGame() {
     const s = stateRef.current
     const p = progressRef.current
     if (s.coins === p.coins && sameSkills(s.skills, p.skills)) return
-    commitProgress({ ...p, coins: s.coins, skills: { ...s.skills } })
+    commitProgress({ ...p, coins: s.coins, skills: cloneSkills(s.skills) })
   }, [commitProgress])
 
   const refreshHud = useCallback(() => {
@@ -341,7 +341,7 @@ export function useGame() {
   }, [refreshHud])
 
   const buySkillById = useCallback(
-    (id: SkillId) => {
+    (id: NodeId) => {
       if (playing) {
         if (buySkill(stateRef.current, id)) {
           syncWallet()

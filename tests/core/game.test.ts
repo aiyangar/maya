@@ -51,12 +51,13 @@ describe('newGame', () => {
   })
 
   it('starts a chosen level in placingMine with carried progress', () => {
-    const s = newGame(7, 5, { coins: 4, skills: { ...defaultSkills(), redSpeed: 2, collect: true } })
+    const skills = { ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0 }, collect: true }
+    const s = newGame(7, 5, { coins: 4, skills })
     expect(s.level).toBe(5)
     expect(s.phase).toBe('placingMine')
     expect(s.tray).toBe(0)
     expect(s.coins).toBe(4)
-    expect(s.skills).toEqual({ ...defaultSkills(), redSpeed: 2, collect: true })
+    expect(s.skills).toEqual({ ...defaultSkills(), speed: { red: 1, piercing: 0, explosive: 0 }, collect: true })
   })
 
   it('builds the chosen level board from its numerals', () => {
@@ -71,7 +72,9 @@ describe('newGame', () => {
     const skills = defaultSkills()
     const s = newGame(7, 5, { coins: 0, skills })
     s.skills.collect = true
+    s.skills.speed.red = 2
     expect(skills.collect).toBe(false)
+    expect(skills.speed.red).toBe(0)
   })
 
   it('throws for a level outside 0..MAX_LEVEL', () => {
@@ -145,11 +148,11 @@ describe('launchBall', () => {
 
   it('launches a red ball with damage and speed following the skill levels', () => {
     const s = playing()
-    s.skills.redStrength = 3
-    s.skills.redSpeed = 2
+    s.skills.strength.red = 2
+    s.skills.speed.red = 1
     launchBall(s, 5, 5, 0)
-    expect(s.balls[0].damage).toBe(3)
-    expect(Math.hypot(s.balls[0].vx, s.balls[0].vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
+    expect(s.balls[0].damage).toBe(10)
+    expect(Math.hypot(s.balls[0].vx, s.balls[0].vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
   })
 
   it('launches a red ball by default', () => {
@@ -174,8 +177,8 @@ describe('launchBall', () => {
   it('launches a piercing ball at base speed with full strength once unlocked', () => {
     const s = playing()
     s.skills.piercing = true
-    s.skills.redSpeed = 3
-    s.skills.redStrength = 4
+    s.skills.speed.red = 2
+    s.skills.strength.red = 3
     expect(launchBall(s, 5, 5, 0, 'piercing')).toBe(true)
     const b = s.balls[0]
     expect(b.kind).toBe('piercing')
@@ -184,11 +187,30 @@ describe('launchBall', () => {
     expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
     expect(s.tray).toBe(4)
   })
+
+  it('launches piercing and explosive balls following their own skill levels', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.skills.explosive = true
+    s.skills.strength.piercing = 1
+    s.skills.speed.piercing = 2
+    s.skills.strength.explosive = 3
+    s.skills.speed.explosive = 1
+    launchBall(s, 5, 5, 0, 'piercing')
+    launchBall(s, 5, 6, 0, 'explosive')
+    const [p, e] = s.balls
+    expect(p.damage).toBe(11)
+    expect(p.strength).toBe(11)
+    expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2.5)
+    expect(e.damage).toBe(13)
+    expect(Math.hypot(e.vx, e.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
+  })
+
   it('launches an explosive ball at base speed with explosive damage once unlocked', () => {
     const s = playing()
     s.skills.explosive = true
-    s.skills.redSpeed = 3
-    s.skills.redStrength = 4
+    s.skills.speed.red = 2
+    s.skills.strength.red = 3
     expect(launchBall(s, 5, 5, 0, 'explosive')).toBe(true)
     const b = s.balls[0]
     expect(b.kind).toBe('explosive')
@@ -262,13 +284,39 @@ describe('tick', () => {
     expect(scores).toEqual([8, 8, 7, 6, 5, 4, 3, 2])
   })
 
-  it('a red ball with damage 3 drops three colours on a revealed violet', () => {
+  it('a red ball with 12 quarters drops three colours on a revealed violet', () => {
     const s = playing()
     aimAt(s, Cell.Violet)
-    s.balls[0].damage = 3
+    s.balls[0].damage = 12
     s.board.revealed[idx(s.board, 12, 10)] = 1
     runUntil(s, () => s.stats.score > 0)
     expect(s.stats.score).toBe(8 + 7 + 6)
+  })
+
+  it('7-quarter hits score exactly the colours they peel off a revealed violet', () => {
+    const s = playing()
+    aimAt(s, Cell.Violet)
+    s.balls[0].damage = 7
+    s.board.revealed[idx(s.board, 12, 10)] = 1
+    const scores: number[] = []
+    for (let i = 0; i < 2000 && s.board.kind[idx(s.board, 12, 10)] !== Cell.Empty; i++) {
+      const before = s.stats.score
+      tick(s, 0.05)
+      if (s.stats.score !== before) scores.push(s.stats.score - before)
+    }
+    expect(scores).toEqual([8, 7 + 6, 5 + 4, 3 + 2])
+  })
+
+  it('a partial hit emits hit but scores nothing until a colour is peeled', () => {
+    const s = playing()
+    aimAt(s, Cell.Red)
+    s.balls[0].damage = 3
+    s.board.revealed[idx(s.board, 12, 10)] = 1
+    const events = runUntil(s, () => s.board.hits[idx(s.board, 12, 10)] > 0)
+    expect(events.some((e) => e.type === 'hit' && e.colour === Cell.Red)).toBe(true)
+    expect(s.stats.score).toBe(0)
+    runUntil(s, () => s.board.kind[idx(s.board, 12, 10)] === Cell.Empty)
+    expect(s.stats.score).toBe(2)
   })
 
   it('placeMine scores n+1 per destroyed colour and nothing for silver', () => {
@@ -392,24 +440,26 @@ describe('skills', () => {
   it('buySkill deducts the cost of each level and refuses when maxed', () => {
     const s = playing()
     s.coins = 100
-    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(buySkill(s, 'strength:red')).toBe(true)
     expect(s.coins).toBe(95)
-    expect(s.skills.redStrength).toBe(2)
-    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(s.skills.strength.red).toBe(1)
+    expect(buySkill(s, 'strength:red')).toBe(true)
     expect(s.coins).toBe(85)
-    expect(buySkill(s, 'redStrength')).toBe(true)
+    expect(buySkill(s, 'strength:red')).toBe(true)
     expect(s.coins).toBe(65)
-    expect(s.skills.redStrength).toBe(4)
-    expect(buySkill(s, 'redStrength')).toBe(false)
-    expect(s.coins).toBe(65)
+    expect(buySkill(s, 'strength:red')).toBe(true)
+    expect(s.coins).toBe(25)
+    expect(s.skills.strength.red).toBe(4)
+    expect(buySkill(s, 'strength:red')).toBe(false)
+    expect(s.coins).toBe(25)
   })
 
   it('buySkill refuses when coins are insufficient for the next level', () => {
     const s = playing()
-    s.skills.redSpeed = 2
+    s.skills.speed.red = 1
     s.coins = 9
-    expect(buySkill(s, 'redSpeed')).toBe(false)
-    expect(s.skills.redSpeed).toBe(2)
+    expect(buySkill(s, 'speed:red')).toBe(false)
+    expect(s.skills.speed.red).toBe(1)
     expect(s.coins).toBe(9)
   })
 
@@ -417,17 +467,55 @@ describe('skills', () => {
     const s = playing()
     s.balls.push(makeBall(1, 5, 5, 0, 1), makeBall(2, 5, 6, 0, 1))
     s.coins = 5
-    buySkill(s, 'redStrength')
-    expect(s.balls.map((b) => b.damage)).toEqual([2, 2])
+    buySkill(s, 'strength:red')
+    expect(s.balls.map((b) => b.damage)).toEqual([7, 7])
+  })
+
+  it('buying Velocidad for piercing rescales only flying piercing balls', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.balls.push(
+      makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED),
+      makeBall(2, 5, 6, 0.6, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'),
+      makeBall(3, 5, 7, 0.6, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'),
+    )
+    s.coins = 8
+    expect(buySkill(s, 'speed:piercing')).toBe(true)
+    const [red, pierce, blast] = s.balls
+    expect(Math.hypot(red.vx, red.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+    expect(Math.hypot(pierce.vx, pierce.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
+    expect(Math.atan2(pierce.vy, pierce.vx)).toBeCloseTo(0.6)
+    expect(Math.hypot(blast.vx, blast.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
+  })
+
+  it('buying Fuerza for piercing or explosive updates only flying balls of that kind', () => {
+    const s = playing()
+    s.skills.piercing = true
+    s.skills.explosive = true
+    s.balls.push(
+      makeBall(1, 5, 5, 0, CONFIG.BALL_SPEED),
+      makeBall(2, 5, 6, 0, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'),
+      makeBall(3, 5, 7, 0, CONFIG.BALL_SPEED, CONFIG.EXPLOSIVE_DAMAGE, 'explosive'),
+    )
+    s.balls[1].strength = 3
+    s.coins = 16
+    expect(buySkill(s, 'strength:piercing')).toBe(true)
+    expect(s.balls.map((b) => [b.damage, b.strength])).toEqual([
+      [4, 4],
+      [11, 11],
+      [4, 4],
+    ])
+    expect(buySkill(s, 'strength:explosive')).toBe(true)
+    expect(s.balls.map((b) => b.damage)).toEqual([4, 11, 7])
   })
 
   it('buying Velocidad rescales flying red balls keeping their direction', () => {
     const s = playing()
     s.balls.push(makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED))
     s.coins = 5
-    buySkill(s, 'redSpeed')
+    buySkill(s, 'speed:red')
     const b = s.balls[0]
-    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 2)
+    expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED * 1.75)
     expect(Math.atan2(b.vy, b.vx)).toBeCloseTo(0.6)
   })
 
@@ -435,8 +523,8 @@ describe('skills', () => {
     const s = playing()
     s.balls.push(makeBall(1, 5, 5, 0.6, CONFIG.BALL_SPEED, CONFIG.PIERCING_STRENGTH, 'piercing'))
     s.coins = 10
-    buySkill(s, 'redStrength')
-    buySkill(s, 'redSpeed')
+    buySkill(s, 'strength:red')
+    buySkill(s, 'speed:red')
     const b = s.balls[0]
     expect(b.damage).toBe(CONFIG.PIERCING_STRENGTH)
     expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(CONFIG.BALL_SPEED)
@@ -448,6 +536,15 @@ describe('skills', () => {
     s.skills.collect = true
     expect(buySkill(s, 'collect')).toBe(false)
     expect(s.coins).toBe(10)
+  })
+
+  it('buySkill refuses a locked node even with enough coins', () => {
+    const s = playing()
+    s.coins = 100
+    expect(buySkill(s, 'explosive')).toBe(false)
+    expect(buySkill(s, 'speed:piercing')).toBe(false)
+    expect(s.coins).toBe(100)
+    expect(s.skills).toEqual(defaultSkills())
   })
 
   it('collectRandomBall requires the skill', () => {
