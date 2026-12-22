@@ -169,17 +169,17 @@
   - `makeBall(id: number, cellX: number, cellY: number, angleRad: number, speed: number): Ball` (spawns at cell centre).
   - `stepBalls(balls: Ball[], board: Board, rng: Rng, dt: number): { collisions: Collision[]; edgeBounces: number }`.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Empty board, ball at (50.5,50.5) angle 0: after 10 s of `PHYSICS_DT` steps, never leaves [0,100), speed magnitude stays `BALL_SPEED` (±1e-6), zero collisions, edgeBounces > 0.
   - Ball moving +x toward a Red cell 5 cells away: exactly one collision on that cell, outcome `'break'`, cell Empty, ball `vx` now negative.
   - Corner hit: ball moving diagonally into a cell entered through its corner → both `vx` and `vy` flip.
   - No tunnelling: speed 500 cells/s toward a 1-cell-thick Red wall → wall cell hit, ball never past it.
   - Anti-lock: horizontal corridor of White cells (y=49 and y=51 rows, x walls at 40 and 60), ball at angle 0 → after `ANTILOCK_BOUNCES+1` white bounces, `vy !== 0`; perturbation ≤ `ANTILOCK_MAX_RAD`.
   - Determinism: same seed and inputs → identical ball arrays after 1000 steps.
-- [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.** Ball is a point. Per call: move distance `speed*dt` along the velocity, traversing cells with Amanatides–Woo DDA; on entering a non-Empty cell: apply hit with `BEHAVIORS[kind].damage`, reflect the axis crossed (both on exact corner), stay at the boundary in the previous cell, stop this ball's movement for the step. Board edges reflect without a hit. `idleBounces` increments on edge/white bounces, resets on any breakable hit; when it reaches `ANTILOCK_BOUNCES`, rotate velocity by a random angle in ±[0.03, `ANTILOCK_MAX_RAD`] and reset.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(physics): grid ball physics with DDA traversal and anti-lock`.
+- [x] **Step 2: Run** → FAIL.
+- [x] **Step 3: Implement.** Ball is a point. Per call: move distance `speed*dt` along the velocity, traversing cells with Amanatides–Woo DDA; on entering a non-Empty cell: apply hit with `BEHAVIORS[kind].damage`, reflect the axis crossed (both on exact corner), stay at the boundary in the previous cell, stop this ball's movement for the step. Board edges reflect without a hit. `idleBounces` increments on edge/white bounces, resets on any breakable hit; when it reaches `ANTILOCK_BOUNCES`, rotate velocity by a random angle in ±[0.03, `ANTILOCK_MAX_RAD`] and reset.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(physics): grid ball physics with DDA traversal and anti-lock`.
 
 ### Task 7: Game state and orchestration
 
