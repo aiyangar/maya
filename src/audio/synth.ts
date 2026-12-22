@@ -4,6 +4,7 @@ import { arpeggioSchedule, lydianFrequency } from './scale'
 import { VoiceLimiter, type VoiceClass } from './voiceLimiter'
 
 const C3 = 130.81
+const C5 = 523.25
 const E4 = 329.63
 const FS4 = 369.99
 const B4 = 493.88
@@ -125,6 +126,13 @@ function plan(e: GameEvent): Plan | null {
         voiceClass: 'priority',
         duration: 0.45,
         tones: [{ freq: 110, endFreq: 55, type: 'sine', peak: 0.12, attack: 0.01, decay: 0.4 }],
+      }
+    case 'glyphRevealed':
+      return {
+        key: noteKey([C5, G5]),
+        voiceClass: 'priority',
+        duration: 1.3,
+        tones: [C5, G5].map((freq) => ({ freq, type: 'sine' as const, peak: 0.04, attack: 0.02, decay: 1.2 })),
       }
     case 'edge':
     case 'levelComplete':

@@ -4,6 +4,7 @@ import type { Ball } from '../physics/ball'
 import { idx, inBounds, isOpen, revealSilverNear } from './board'
 import { CONFIG } from './config'
 import type { GameEvent } from './events'
+import { revealCompletedGlyph } from './glyph'
 import { generateLevel } from './level'
 import { detonateMine, placeGolden } from './mine'
 import { createLevelStats, recordDestroyed, recordHit } from './progress'
@@ -74,6 +75,10 @@ export function placeMine(s: GameState, x: number, y: number): GameEvent[] {
     pushRevealed(s, i % s.board.size, Math.floor(i / s.board.size), events)
   }
   s.coins += result.silverDestroyed
+  for (const i of result.revealedWhite) {
+    const cells = revealCompletedGlyph(s.board, i % s.board.size, Math.floor(i / s.board.size))
+    if (cells.length > 0) events.push({ type: 'glyphRevealed', cells })
+  }
 
   const exclude = new Set<number>(result.destroyed)
   for (let dy = -1; dy <= 1; dy++) {
@@ -104,6 +109,10 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
     const { outcome, colourBefore } = result
     if (outcome === 'white') {
       events.push({ type: 'white', x, y })
+      if (result.firstReveal) {
+        const cells = revealCompletedGlyph(s.board, x, y)
+        if (cells.length > 0) events.push({ type: 'glyphRevealed', cells })
+      }
       continue
     }
     if (outcome === 'goldenRevealed') {
