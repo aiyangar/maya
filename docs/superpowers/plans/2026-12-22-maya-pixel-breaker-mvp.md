@@ -131,15 +131,15 @@
 **Interfaces:**
 - Produces: `type MineResult = { destroyed: number[]; revealedWhite: number[]; silverDestroyed: number }`, `detonateMine(board: Board, x: number, y: number, rng: Rng): MineResult`, `placeGolden(board: Board, rng: Rng, exclude: ReadonlySet<number>): number` (returns index).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Mine on a plain area: `destroyed` = the 9 cells of the 3×3, all now Empty.
   - Mine centred on a corner (0,0) and on an edge (50,0): exactly 9 destroyed, all distinct, none white (in-bounds part of 3×3 plus nearest replacements).
   - Mine overlapping glyph white cells: those white cells appear in `revealedWhite`, stay White, `revealed=1`; still 9 destroyed, none white; replacements are among the nearest breakable cells (max Chebyshev distance of a replacement ≤ that of any unchosen breakable candidate).
   - `placeGolden`: exactly one Golden cell afterwards, on a formerly breakable non-silver cell, not in `exclude`; `exclude` = crater indices.
-- [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.** Replacement search: candidates = breakable non-Empty cells not already chosen, grouped by Chebyshev distance ring from (x,y); fill from nearest ring, shuffling ties with `rng`. Mine destroys silver cells too and reports them in `silverDestroyed` (the game awards the coins — relaxing, not punishing). Golden is placed after, so the mine never hits it.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(core): mine detonation and golden pixel placement`.
+- [x] **Step 2: Run** → FAIL.
+- [x] **Step 3: Implement.** Replacement search: candidates = breakable non-Empty cells not already chosen, grouped by Chebyshev distance ring from (x,y); fill from nearest ring, shuffling ties with `rng`. Mine destroys silver cells too and reports them in `silverDestroyed` (the game awards the coins — relaxing, not punishing). Golden is placed after, so the mine never hits it.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(core): mine detonation and golden pixel placement`.
 
 ### Task 5: Fibonacci rewards and score
 
