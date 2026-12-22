@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSynth } from '../audio/synth'
 import { CONFIG } from '../core/config'
 import type { GameEvent } from '../core/events'
-import { buySkill, collectBall, launchBall, newGame, nextLevel, placeMine, tick } from '../core/game'
+import { buySkill, collectBall, launchBall, newGame, placeMine, tick } from '../core/game'
 import type { GameState, Phase } from '../core/game'
+import { loadProgress, saveProgress, unlockAfter } from '../persistence/progress'
+import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
@@ -12,11 +14,13 @@ import { ceremonyCameraTarget, restoredCamera, useCeremony } from './useCeremony
 
 export type Aim = { x: number; y: number; angle: number }
 
+export type Screen = 'select' | 'playing' | 'finished'
+
 export type HudSnapshot = {
   level: number
   phase: Phase
   score: number
-  lifetimeScore: number
+  total: number
   coins: number
   tray: number
   collectOwned: boolean
@@ -37,12 +41,18 @@ function cameraTarget(s: GameState, viewW: number, viewH: number): CameraTarget 
   return open ? fitBounds(open, viewW, viewH, 6) : fitBounds(WHOLE_BOARD, viewW, viewH, 2)
 }
 
-function takeSnapshot(s: GameState, cameraManual: boolean, armedCollect: boolean, locked: boolean): HudSnapshot {
+function takeSnapshot(
+  s: GameState,
+  total: number,
+  cameraManual: boolean,
+  armedCollect: boolean,
+  locked: boolean,
+): HudSnapshot {
   return {
     level: s.level,
     phase: s.phase,
     score: s.stats.score,
-    lifetimeScore: s.lifetimeScore,
+    total,
     coins: s.coins,
     tray: s.tray,
     collectOwned: s.skills.collect,
@@ -58,9 +68,22 @@ function sameSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
   return (Object.keys(a) as (keyof HudSnapshot)[]).every((k) => a[k] === b[k])
 }
 
+function startState(level: number, p: Progress): GameState {
+  return newGame(Date.now() >>> 0, level, {
+    coins: p.coins,
+    skills: { ...p.skills },
+    lifetimeScore: p.lifetimeScore,
+  })
+}
+
 export function useGame() {
-  const [initial] = useState(() => newGame(Date.now() >>> 0))
+  const [initialProgress] = useState(loadProgress)
+  const [initial] = useState(() => startState(0, initialProgress))
   const [synth] = useState(createSynth)
+  const [progress, setProgress] = useState<Progress>(initialProgress)
+  const [screen, setScreen] = useState<Screen>('select')
+  const progressRef = useRef<Progress>(initialProgress)
+  const creditedRef = useRef(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const stateRef = useRef<GameState>(initial)
   const cameraRef = useRef<Camera>({ cx: 50, cy: 50, zoom: 1, mode: 'auto' })
@@ -69,15 +92,39 @@ export function useGame() {
   const armedRef = useRef(false)
   const { ceremonyRef, burstRef, flashRef, isLocked, handleEvent: handleCeremonyEvent, advance, reset: resetCeremony } =
     useCeremony()
-  const [hud, setHud] = useState<HudSnapshot>(() => takeSnapshot(initial, false, false, false))
+  const [hud, setHud] = useState<HudSnapshot>(() =>
+    takeSnapshot(initial, initialProgress.lifetimeScore, false, false, false),
+  )
   const [showComplete, setShowComplete] = useState(false)
+
+  const commitProgress = useCallback((p: Progress) => {
+    progressRef.current = p
+    setProgress(p)
+    saveProgress(p)
+  }, [])
+
+  const credit = useCallback(() => {
+    const score = stateRef.current.stats.score
+    const delta = score - creditedRef.current
+    if (delta <= 0) return
+    creditedRef.current = score
+    commitProgress({ ...progressRef.current, lifetimeScore: progressRef.current.lifetimeScore + delta })
+  }, [commitProgress])
+
+  const syncWallet = useCallback(() => {
+    const s = stateRef.current
+    const p = progressRef.current
+    if (s.coins === p.coins && s.skills.collect === p.skills.collect) return
+    commitProgress({ ...p, coins: s.coins, skills: { ...s.skills } })
+  }, [commitProgress])
 
   const refreshHud = useCallback(() => {
     const s = stateRef.current
     if (armedRef.current && (s.phase !== 'playing' || s.time < s.collectReadyAt)) armedRef.current = false
     const c = ceremonyRef.current
     const realCamera = c.phase !== 'idle' && c.savedCamera ? c.savedCamera : cameraRef.current
-    const next = takeSnapshot(s, realCamera.mode === 'manual', armedRef.current, isLocked())
+    const total = progressRef.current.lifetimeScore + s.stats.score - creditedRef.current
+    const next = takeSnapshot(s, total, realCamera.mode === 'manual', armedRef.current, isLocked())
     setHud((prev) => (sameSnapshot(prev, next) ? prev : next))
   }, [ceremonyRef, isLocked])
 
@@ -87,14 +134,22 @@ export function useGame() {
       for (const e of events) {
         synth.play(e)
         if (IMPORTANT_EVENTS.has(e.type)) important = true
+        if (e.type === 'levelComplete') {
+          commitProgress(unlockAfter(progressRef.current, stateRef.current.level))
+          credit()
+        }
         if (handleCeremonyEvent(e, cameraRef.current).openPanel) setShowComplete(true)
       }
+      syncWallet()
       if (important) refreshHud()
     },
-    [synth, refreshHud, handleCeremonyEvent],
+    [synth, refreshHud, handleCeremonyEvent, commitProgress, credit, syncWallet],
   )
 
+  const playing = screen === 'playing'
+
   useEffect(() => {
+    if (!playing) return
     let raf = 0
     let last: number | null = null
     let sinceSnapshot = 0
@@ -142,7 +197,12 @@ export function useGame() {
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
+  }, [playing, handleEvents, refreshHud, advance, isLocked, ceremonyRef, burstRef, flashRef, synth])
+
+  useEffect(() => {
+    window.addEventListener('pagehide', credit)
+    return () => window.removeEventListener('pagehide', credit)
+  }, [credit])
 
   const resumeAudio = useCallback(() => {
     void synth.resume()
@@ -195,8 +255,9 @@ export function useGame() {
 
   const buyCollect = useCallback(() => {
     buySkill(stateRef.current, 'collect')
+    syncWallet()
     refreshHud()
-  }, [refreshHud])
+  }, [syncWallet, refreshHud])
 
   const toggleCollect = useCallback(() => {
     armedRef.current = !armedRef.current
@@ -208,29 +269,44 @@ export function useGame() {
     refreshHud()
   }, [refreshHud])
 
+  const startLevel = useCallback(
+    (level: number) => {
+      stateRef.current = startState(level, progressRef.current)
+      creditedRef.current = 0
+      resetCeremony()
+      cameraRef.current = { cx: 50, cy: 50, zoom: 1, mode: 'auto' }
+      aimRef.current = null
+      armedRef.current = false
+      needsFitRef.current = true
+      setShowComplete(false)
+      setScreen('playing')
+      refreshHud()
+    },
+    [refreshHud, resetCeremony],
+  )
+
   const goNextLevel = useCallback(() => {
-    const s = stateRef.current
-    nextLevel(s)
+    credit()
+    const level = stateRef.current.level
+    if (level < CONFIG.MAX_LEVEL) {
+      startLevel(level + 1)
+    } else {
+      setShowComplete(false)
+      setScreen('finished')
+    }
+  }, [credit, startLevel])
+
+  const goToLevels = useCallback(() => {
+    credit()
     resetCeremony()
+    synth.setDuck(duckGain(ceremonyRef.current))
     aimRef.current = null
     armedRef.current = false
-    needsFitRef.current = true
     setShowComplete(false)
-    refreshHud()
-  }, [refreshHud, resetCeremony])
+    setScreen('select')
+  }, [credit, resetCeremony, synth, ceremonyRef])
 
   const dismissComplete = useCallback(() => setShowComplete(false), [])
-
-  const startNewGame = useCallback(() => {
-    const s = newGame(Date.now() >>> 0)
-    stateRef.current = s
-    resetCeremony()
-    aimRef.current = null
-    armedRef.current = false
-    needsFitRef.current = true
-    setShowComplete(false)
-    refreshHud()
-  }, [refreshHud, resetCeremony])
 
   return {
     canvasRef,
@@ -239,6 +315,8 @@ export function useGame() {
     aimRef,
     armedRef,
     hud,
+    progress,
+    screen,
     isLocked,
     setAim,
     showComplete,
@@ -250,9 +328,10 @@ export function useGame() {
     buyCollect,
     toggleCollect,
     followCamera,
+    startLevel,
     goNextLevel,
+    goToLevels,
     dismissComplete,
-    startNewGame,
   }
 }
 

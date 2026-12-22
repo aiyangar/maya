@@ -10,7 +10,7 @@ type HudProps = {
   onFollowCamera(): void
   onNextLevel(): void
   onDismissComplete(): void
-  onNewGame(): void
+  onLevels(): void
 }
 
 const fmt = (n: number) => n.toLocaleString('es')
@@ -58,22 +58,6 @@ function CollectButton({ hud, onBuy, onToggle }: { hud: HudSnapshot; onBuy(): vo
 export function Hud(props: HudProps) {
   const { hud } = props
 
-  if (hud.phase === 'finished') {
-    return (
-      <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-        <div className="flex flex-col items-center gap-4 text-center text-white/90">
-          <h1 className="text-2xl font-light tracking-wide">Completaste todos los niveles</h1>
-          <p className="text-sm text-white/60">
-            Puntuación total: <span className="tabular-nums text-white/90">{fmt(hud.lifetimeScore)}</span>
-          </p>
-          <button className={button} onClick={props.onNewGame}>
-            Nueva partida
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   const hint =
     hud.phase === 'placingMine'
       ? 'Elige dónde detonar la mina'
@@ -86,12 +70,15 @@ export function Hud(props: HudProps) {
       <div className={`absolute top-3 left-3 w-44 space-y-0.5 ${panel}`}>
         <div className="mb-1 text-sm font-medium text-white/90">Nivel {hud.level}</div>
         <Stat label="Puntos">{fmt(hud.score)}</Stat>
-        <Stat label="Total">{fmt(hud.lifetimeScore + hud.score)}</Stat>
+        <Stat label="Total">{fmt(hud.total)}</Stat>
         <Stat label="Monedas">{fmt(hud.coins)}</Stat>
         <Stat label="Bolitas">{fmt(hud.tray)}</Stat>
       </div>
 
       <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
+        <button className={button} disabled={hud.locked} onClick={props.onLevels}>
+          Niveles
+        </button>
         <CollectButton hud={hud} onBuy={props.onBuyCollect} onToggle={props.onToggleCollect} />
         {hud.cameraManual && (
           <button className={button} disabled={hud.locked} onClick={props.onFollowCamera}>
@@ -116,10 +103,29 @@ export function Hud(props: HudProps) {
               <button className={button} onClick={props.onDismissComplete}>
                 Seguir rompiendo
               </button>
+              <button className={button} onClick={props.onLevels}>
+                Niveles
+              </button>
             </div>
           </div>
         )}
         <p className="rounded-full bg-black/35 px-3 py-1 text-white/60">{hint}</p>
+      </div>
+    </div>
+  )
+}
+
+export function ClosingScreen({ lifetimeScore, onLevels }: { lifetimeScore: number; onLevels(): void }) {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="flex flex-col items-center gap-4 text-center text-white/90">
+        <h1 className="text-2xl font-light tracking-wide">Completaste todos los niveles</h1>
+        <p className="text-sm text-white/60">
+          Puntuación total: <span className="tabular-nums text-white/90">{fmt(lifetimeScore)}</span>
+        </p>
+        <button className={button} onClick={onLevels}>
+          Niveles
+        </button>
       </div>
     </div>
   )
