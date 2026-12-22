@@ -45,14 +45,14 @@
 **Interfaces:**
 - Produces: `CONFIG` (readonly object), `type Rng = { state: number }`, `createRng(seed: number): Rng`, `nextFloat(rng: Rng): number` (0 ≤ x < 1, mutates `rng.state`), `nextInt(rng: Rng, maxExclusive: number): number`.
 
-- [ ] **Step 1: Git setup.** `git init -b main`; set local identity `user.name aiyangar`, `user.email ing.gustavo.cardenas@gmail.com`. The initial commit on `main` (only `.gitignore` + `docs/`) needs the user's explicit authorization — ask before running it. Then `git checkout -b develop` and `git checkout -b feature/maya-mvp`.
-- [ ] **Step 2: Scaffold** with `pnpm create vite@latest tmp-scaffold --template react-ts`, move its contents to the repo root, delete `tmp-scaffold`. Add `tailwindcss @tailwindcss/vite` and `vitest` dev deps; register the Tailwind plugin in `vite.config.ts`; `src/index.css` = `@import "tailwindcss";`. Ensure `"strict": true`. Scripts: `"test": "vitest run"`, `"typecheck": "tsc -b --noEmit"`.
-- [ ] **Step 3: `src/core/config.ts`** with: `BOARD_SIZE = 100`, `GLYPH_BOX = { min: 10, max: 89 }`, `COLOR_K_START = 1.2`, `COLOR_K_END = -0.4`, `MAX_LEVEL = 20`, `SILVER_RATE = 0.005`, `SILVER_REVEAL_RADIUS = 10`, `BALL_SPEED = 20` (cells/s), `BALL_DAMAGE = 1`, `PHYSICS_DT = 1/120`, `MAX_FRAME_DT = 0.25`, `ANTILOCK_BOUNCES = 64`, `ANTILOCK_MAX_RAD = 0.14`, `COLLECT_COST = 3`, `COLLECT_COOLDOWN_S = 30`, `MAX_VOICES = 12`, `SAME_NOTE_MIN_INTERVAL_S = 0.04`, `SAVE_VERSION = 1`.
-- [ ] **Step 4: Write failing tests** `tests/core/rng.test.ts`: same seed → identical 100-value sequence; `nextFloat` always in [0,1); `nextInt(rng, 7)` over 7000 draws hits every value 0..6; copying `{...rng}` and continuing both yields identical sequences (serializable state).
-- [ ] **Step 5: Run** `pnpm test` → FAIL (module missing).
-- [ ] **Step 6: Implement `src/core/rng.ts`** using mulberry32 over `rng.state` (uint32).
-- [ ] **Step 7: Verify** `pnpm test && pnpm typecheck && pnpm build` → all pass.
-- [ ] **Step 8: Commit** `chore: scaffold Vite React TS app with seeded RNG and config` (on `feature/maya-mvp`; the spec and this plan go in this commit if not already on `main`).
+- [x] **Step 1: Git setup.** `git init -b main`; set local identity `user.name aiyangar`, `user.email ing.gustavo.cardenas@gmail.com`. The initial commit on `main` (only `.gitignore` + `docs/`) needs the user's explicit authorization — ask before running it. Then `git checkout -b develop` and `git checkout -b feature/maya-mvp`.
+- [x] **Step 2: Scaffold** with `pnpm create vite@latest tmp-scaffold --template react-ts`, move its contents to the repo root, delete `tmp-scaffold`. Add `tailwindcss @tailwindcss/vite` and `vitest` dev deps; register the Tailwind plugin in `vite.config.ts`; `src/index.css` = `@import "tailwindcss";`. Ensure `"strict": true`. Scripts: `"test": "vitest run"`, `"typecheck": "tsc -b --noEmit"`.
+- [x] **Step 3: `src/core/config.ts`** with: `BOARD_SIZE = 100`, `GLYPH_BOX = { min: 10, max: 89 }`, `COLOR_K_START = 1.2`, `COLOR_K_END = -0.4`, `MAX_LEVEL = 20`, `SILVER_RATE = 0.005`, `SILVER_REVEAL_RADIUS = 10`, `BALL_SPEED = 20` (cells/s), `BALL_DAMAGE = 1`, `PHYSICS_DT = 1/120`, `MAX_FRAME_DT = 0.25`, `ANTILOCK_BOUNCES = 64`, `ANTILOCK_MAX_RAD = 0.14`, `COLLECT_COST = 3`, `COLLECT_COOLDOWN_S = 30`, `MAX_VOICES = 12`, `SAME_NOTE_MIN_INTERVAL_S = 0.04`, `SAVE_VERSION = 1`.
+- [x] **Step 4: Write failing tests** `tests/core/rng.test.ts`: same seed → identical 100-value sequence; `nextFloat` always in [0,1); `nextInt(rng, 7)` over 7000 draws hits every value 0..6; copying `{...rng}` and continuing both yields identical sequences (serializable state).
+- [x] **Step 5: Run** `pnpm test` → FAIL (module missing).
+- [x] **Step 6: Implement `src/core/rng.ts`** using mulberry32 over `rng.state` (uint32).
+- [x] **Step 7: Verify** `pnpm test && pnpm typecheck && pnpm build` → all pass.
+- [x] **Step 8: Commit** `chore: scaffold Vite React TS app with seeded RNG and config` (on `feature/maya-mvp`; the spec and this plan go in this commit if not already on `main`).
 
 ### Task 1: Board model and hit rules
 
