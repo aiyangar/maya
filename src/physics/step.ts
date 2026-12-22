@@ -41,7 +41,7 @@ function rotate(ball: Ball, angle: number): void {
 
 function countIdleBounce(ball: Ball, rng: Rng): void {
   ball.idleBounces++
-  if (ball.idleBounces < CONFIG.ANTILOCK_BOUNCES) return
+  if (ball.idleBounces < CONFIG.ANTILOCK_BOUNCES || !BEHAVIORS[ball.kind].antiLock) return
   const magnitude = ANTILOCK_MIN_RAD + nextFloat(rng) * (CONFIG.ANTILOCK_MAX_RAD - ANTILOCK_MIN_RAD)
   const sign = nextFloat(rng) < 0.5 ? -1 : 1
   rotate(ball, sign * magnitude)
@@ -127,7 +127,8 @@ function stepBall(ball: Ball, board: Board, rng: Rng, dt: number, collisions: Co
     while (hit !== null) {
       const { hits, pass } = behavior.onContact(ball, board, hit.hx, hit.hy)
       if (behavior.blasts && !hits.every((h) => h.result.outcome === 'white')) blasts.push({ x: hit.hx, y: hit.hy })
-      for (const h of hits) collisions.push({ ballId: ball.id, ...h })
+      const quiet = ball.idleBounces >= CONFIG.ANTILOCK_BOUNCES
+      for (const h of hits) collisions.push({ ballId: ball.id, quiet, ...h })
       if (!pass) {
         insetInside(ball, crossesX, crossesY, bx, by, sx, sy)
         if (hit.flipX) ball.vx = -ball.vx

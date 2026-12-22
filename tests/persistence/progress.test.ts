@@ -20,8 +20,9 @@ const skillsV3 = {
   ...defaultSkills(),
   collect: true,
   piercing: true,
-  speed: { red: 1, piercing: 4, explosive: 0 },
-  strength: { red: 2, piercing: 0, explosive: 0 },
+  rook: true,
+  speed: { red: 1, piercing: 4, explosive: 0, rook: 3 },
+  strength: { red: 2, piercing: 0, explosive: 0, rook: 1 },
 }
 const valid = { version: 3, highestUnlocked: 7, coins: 12, skills: skillsV3, lifetimeScore: 3400 }
 const skillsV2 = { collect: true, timeBoost: false, redStrength: 4, redSpeed: 2, piercing: true, explosive: false }
@@ -57,8 +58,9 @@ describe('progress persistence', () => {
         timeBoost: false,
         piercing: true,
         explosive: false,
-        speed: { red: 1, piercing: 0, explosive: 0 },
-        strength: { red: 3, piercing: 0, explosive: 0 },
+        rook: false,
+        speed: { red: 1, piercing: 0, explosive: 0, rook: 0 },
+        strength: { red: 3, piercing: 0, explosive: 0, rook: 0 },
       },
       lifetimeScore: 3400,
     })
@@ -105,6 +107,10 @@ describe('progress persistence', () => {
       { ...skillsV3, strength: { red: -1, piercing: 0, explosive: 0 } },
       { ...skillsV3, strength: { red: 1.5, piercing: 0, explosive: 0 } },
       { ...skillsV3, strength: null },
+      { ...skillsV3, rook: 'yes' },
+      { ...skillsV3, speed: { ...skillsV3.speed, rook: 5 } },
+      { ...skillsV3, strength: { ...skillsV3.strength, rook: -1 } },
+      { ...skillsV3, strength: { ...skillsV3.strength, rook: 0.5 } },
       { ...skillsV2 },
       { collect: true },
       null,
@@ -114,6 +120,28 @@ describe('progress persistence', () => {
       st.setItem('maya.progress', JSON.stringify({ ...valid, skills }))
       expect(loadProgress(st)).toEqual({ highestUnlocked: 7, coins: 12, skills: defaultSkills(), lifetimeScore: 3400 })
     }
+  })
+
+  it('loads a v3 save written before the rook with rook false and its levels at 0', () => {
+    const st = memoryStorage()
+    const { rook: _rook, ...flags } = skillsV3
+    const legacySkills = {
+      ...flags,
+      speed: { red: 1, piercing: 4, explosive: 2 },
+      strength: { red: 2, piercing: 0, explosive: 3 },
+    }
+    st.setItem('maya.progress', JSON.stringify({ ...valid, skills: legacySkills }))
+    expect(loadProgress(st)).toEqual({
+      highestUnlocked: 7,
+      coins: 12,
+      skills: {
+        ...legacySkills,
+        rook: false,
+        speed: { red: 1, piercing: 4, explosive: 2, rook: 0 },
+        strength: { red: 2, piercing: 0, explosive: 3, rook: 0 },
+      },
+      lifetimeScore: 3400,
+    })
   })
 
   it('falls back to defaults on garbage, wrong version and out-of-range values', () => {

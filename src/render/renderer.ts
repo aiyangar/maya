@@ -180,6 +180,8 @@ function drawAim(ctx: CanvasRenderingContext2D, aim: Aim, zoom: number): void {
   ctx.setLineDash([])
 }
 
+const ROOK_RGB = [47, 212, 196] as const
+
 function drawBalls(ctx: CanvasRenderingContext2D, s: GameState, t: number): void {
   const [r, g, b] = RAINBOW[Cell.Red]
   for (const ball of s.balls) {
@@ -193,10 +195,11 @@ function drawBalls(ctx: CanvasRenderingContext2D, s: GameState, t: number): void
       drawExplosiveBall(ctx, ball.id, bx, by, t)
       continue
     }
+    const [cr, cg, cb] = ball.kind === 'rook' ? ROOK_RGB : [r, g, b]
     const glow = ctx.createRadialGradient(bx, by, 0, bx, by, BALL_RADIUS)
-    glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`)
-    glow.addColorStop(0.6, `rgba(${r}, ${g}, ${b}, 0.9)`)
-    glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.35)`)
+    glow.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 1)`)
+    glow.addColorStop(0.6, `rgba(${cr}, ${cg}, ${cb}, 0.9)`)
+    glow.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0.35)`)
     ctx.fillStyle = glow
     ctx.beginPath()
     ctx.arc(bx, by, BALL_RADIUS, 0, Math.PI * 2)

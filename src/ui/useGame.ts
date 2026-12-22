@@ -12,6 +12,7 @@ import type { Progress } from '../persistence/progress'
 import { fitBounds, followStep, openBounds } from '../render/camera'
 import type { Bounds, Camera, CameraTarget } from '../render/camera'
 import { drawFrame } from '../render/renderer'
+import { snapToAxis } from '../physics/ball'
 import type { BallKind } from '../physics/ball'
 import { activateBoost, boostScale, cancelBoost, createBoost, frameGameDt } from './boost'
 import type { Boost } from './boost'
@@ -35,6 +36,7 @@ export type HudSnapshot = {
   boostOwned: boolean
   piercingOwned: boolean
   explosiveOwned: boolean
+  rookOwned: boolean
   ballKind: BallKind
   boostActive: number
   boostCooldown: number
@@ -81,6 +83,7 @@ function takeSnapshot(
     boostOwned: s.skills.timeBoost,
     piercingOwned: s.skills.piercing,
     explosiveOwned: s.skills.explosive,
+    rookOwned: s.skills.rook,
     ballKind,
     boostActive: Math.ceil(Math.max(0, boost.activeUntil - nowReal)),
     boostCooldown: Math.ceil(Math.max(0, boost.readyAt - nowReal)),
@@ -97,6 +100,7 @@ function sameSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
 function availableKind(s: GameState, kind: BallKind): BallKind {
   if (kind === 'piercing' && !s.skills.piercing) return 'red'
   if (kind === 'explosive' && !s.skills.explosive) return 'red'
+  if (kind === 'rook' && !s.skills.rook) return 'red'
   return kind
 }
 
@@ -273,7 +277,7 @@ export function useGame() {
   )
 
   const setAim = useCallback((aim: Aim | null) => {
-    aimRef.current = aim
+    aimRef.current = aim && ballKindRef.current === 'rook' ? { ...aim, angle: snapToAxis(aim.angle) } : aim
   }, [])
 
   const placeMineAt = useCallback(
