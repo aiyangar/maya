@@ -33,7 +33,7 @@
 - [x] **Step 1:** Failing layout/fx tests → implement → green.
 - [x] **Step 2:** UI chip "Rayo", yellow ball, zigzag bolts, crackle sound rate-limited.
 - [x] **Step 3:** `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
-- [ ] **Step 4:** Controller browser check.
+- [x] **Step 4:** Controller browser check.
 - [x] **Step 5: Commit** `feat(ui): lightning ball in the tree, HUD, renderer and audio`.
 
 ### Task 3: Close out
