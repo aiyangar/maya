@@ -101,6 +101,7 @@ function availableKind(s: GameState, kind: BallKind): BallKind {
   if (kind === 'piercing' && !s.skills.piercing) return 'red'
   if (kind === 'explosive' && !s.skills.explosive) return 'red'
   if (kind === 'rook' && !s.skills.rook) return 'red'
+  if (kind === 'seer' && !s.skills.seer) return 'red'
   return kind
 }
 

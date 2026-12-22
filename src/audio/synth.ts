@@ -143,6 +143,7 @@ function plan(e: GameEvent): Plan | null {
       }
     case 'edge':
     case 'levelComplete':
+    case 'sight':
       return null
   }
 }

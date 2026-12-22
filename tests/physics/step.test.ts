@@ -751,3 +751,58 @@ describe('rook ball', () => {
     }
   })
 })
+
+function seerBall(id: number, x: number, y: number, angle: number, sight: number = CONFIG.SEER_SIGHT_RADIUS) {
+  return makeBall(id, x, y, angle, CONFIG.BALL_SPEED, CONFIG.SEER_DAMAGE, 'seer', sight)
+}
+
+describe('seer ball', () => {
+  it('reveals the radius before hitting, so the first contact already deals its 2 quarters', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 55, 50, Cell.Orange)
+    setCell(board, 55, 53, Cell.Blue)
+    setCell(board, 55, 56, Cell.Blue)
+    const ball = seerBall(1, 50, 50, 0)
+    const contact = BEHAVIORS.seer.onContact(ball, board, 55, 50)
+    expect(contact.pass).toBe(false)
+    expect(contact.hits).toHaveLength(1)
+    const [hit] = contact.hits
+    expect(hit).toMatchObject({ cx: 55, cy: 50, result: { outcome: 'hit', firstReveal: false } })
+    expect(hit.sight).toEqual({ radius: CONFIG.SEER_SIGHT_RADIUS, revealed: expect.any(Array) })
+    expect([...hit.sight!.revealed].sort((a, b) => a - b)).toEqual([idx(board, 55, 50), idx(board, 55, 53)])
+    expect(board.hits[idx(board, 55, 50)]).toBe(2)
+    expect(board.revealed[idx(board, 55, 56)]).toBe(0)
+    expect(BEHAVIORS.seer.blasts).toBe(false)
+    expect(BEHAVIORS.seer.antiLock).toBe(true)
+  })
+
+  it('bounces back like the basic ball and carries the sight on its collision', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 55, 50, Cell.Red)
+    const ball = seerBall(1, 50, 50, 0)
+    const rng = createRng(1)
+    let collisions: Collision[] = []
+    for (let i = 0; i < 300 && collisions.length === 0; i++) collisions = stepBalls([ball], board, rng, DT).collisions
+    expect(collisions).toHaveLength(1)
+    expect(collisions[0]).toMatchObject({ ballId: 1, cx: 55, cy: 50, sight: { radius: CONFIG.SEER_SIGHT_RADIUS } })
+    expect(ball.vx).toBeLessThan(0)
+    expect(board.hits[idx(board, 55, 50)]).toBe(2)
+  })
+
+  it('reveals nothing on board-edge bounces', () => {
+    const board = createBoard(CONFIG.BOARD_SIZE)
+    setCell(board, 3, 0, Cell.Red)
+    setCell(board, 1, 0, Cell.Silver)
+    setCell(board, 4, 1, Cell.Golden)
+    const ball = seerBall(1, 2, 50, -Math.PI / 2, 10)
+    const rng = createRng(1)
+    let edges = 0
+    for (let i = 0; i < 400; i++) {
+      const out = stepBalls([ball], board, rng, DT)
+      edges += out.edgeBounces
+      expect(out.collisions).toHaveLength(0)
+    }
+    expect(edges).toBeGreaterThan(0)
+    expect(Array.from(board.revealed).every((r) => r === 0)).toBe(true)
+  })
+})

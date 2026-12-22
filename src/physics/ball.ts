@@ -1,9 +1,9 @@
-import { applyHit, idx, inBounds, quartersToBreak } from '../core/board'
+import { applyHit, idx, inBounds, quartersToBreak, revealRadius } from '../core/board'
 import { CONFIG } from '../core/config'
 import { Cell } from '../core/types'
 import type { Board, HitResult } from '../core/types'
 
-export type BallKind = 'red' | 'piercing' | 'explosive' | 'rook'
+export type BallKind = 'red' | 'piercing' | 'explosive' | 'rook' | 'seer'
 
 export type Ball = {
   id: number
@@ -15,9 +15,12 @@ export type Ball = {
   idleBounces: number
   damage: number
   strength: number
+  sight: number
 }
 
-export type CellHit = { cx: number; cy: number; result: HitResult }
+export type Sight = { radius: number; revealed: number[] }
+
+export type CellHit = { cx: number; cy: number; result: HitResult; sight?: Sight }
 
 export type Collision = CellHit & { ballId: number; quiet: boolean }
 
@@ -75,11 +78,21 @@ const explosive: BallBehavior = {
   },
 }
 
+const seer: BallBehavior = {
+  blasts: false,
+  antiLock: true,
+  onContact(ball, board, x, y) {
+    const sight = { radius: ball.sight, revealed: revealRadius(board, x, y, ball.sight) }
+    return { hits: [{ ...hitCell(board, x, y, ball.damage), sight }], pass: false }
+  },
+}
+
 export const BEHAVIORS: Record<BallKind, BallBehavior> = {
   red: bounceWithDamage,
   piercing,
   explosive,
   rook: { ...bounceWithDamage, antiLock: false },
+  seer,
 }
 
 const QUARTER_TURN = Math.PI / 2
@@ -96,6 +109,7 @@ export function makeBall(
   speed: number,
   damage: number = CONFIG.BALL_DAMAGE,
   kind: BallKind = 'red',
+  sight = 0,
 ): Ball {
   // Rounding removes cos/sin drift (6e-17) that would slowly tilt a rook off its axis.
   const [dx, dy] =
@@ -112,5 +126,6 @@ export function makeBall(
     idleBounces: 0,
     damage,
     strength: damage,
+    sight,
   }
 }

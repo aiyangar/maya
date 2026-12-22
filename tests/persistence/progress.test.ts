@@ -21,8 +21,10 @@ const skillsV3 = {
   collect: true,
   piercing: true,
   rook: true,
-  speed: { red: 1, piercing: 4, explosive: 0, rook: 3 },
+  seer: true,
+  speed: { red: 1, piercing: 4, explosive: 0, rook: 3, seer: 2 },
   strength: { red: 2, piercing: 0, explosive: 0, rook: 1 },
+  sight: { seer: 3 },
 }
 const valid = { version: 3, highestUnlocked: 7, coins: 12, skills: skillsV3, lifetimeScore: 3400 }
 const skillsV2 = { collect: true, timeBoost: false, redStrength: 4, redSpeed: 2, piercing: true, explosive: false }
@@ -59,8 +61,10 @@ describe('progress persistence', () => {
         piercing: true,
         explosive: false,
         rook: false,
-        speed: { red: 1, piercing: 0, explosive: 0, rook: 0 },
+        seer: false,
+        speed: { red: 1, piercing: 0, explosive: 0, rook: 0, seer: 0 },
         strength: { red: 3, piercing: 0, explosive: 0, rook: 0 },
+        sight: { seer: 0 },
       },
       lifetimeScore: 3400,
     })
@@ -111,6 +115,11 @@ describe('progress persistence', () => {
       { ...skillsV3, speed: { ...skillsV3.speed, rook: 5 } },
       { ...skillsV3, strength: { ...skillsV3.strength, rook: -1 } },
       { ...skillsV3, strength: { ...skillsV3.strength, rook: 0.5 } },
+      { ...skillsV3, seer: 1 },
+      { ...skillsV3, speed: { ...skillsV3.speed, seer: 5 } },
+      { ...skillsV3, sight: { seer: -1 } },
+      { ...skillsV3, sight: { seer: 1.5 } },
+      { ...skillsV3, sight: null },
       { ...skillsV2 },
       { collect: true },
       null,
@@ -124,7 +133,7 @@ describe('progress persistence', () => {
 
   it('loads a v3 save written before the rook with rook false and its levels at 0', () => {
     const st = memoryStorage()
-    const { rook: _rook, ...flags } = skillsV3
+    const { rook: _rook, seer: _seer, sight: _sight, ...flags } = skillsV3
     const legacySkills = {
       ...flags,
       speed: { red: 1, piercing: 4, explosive: 2 },
@@ -137,9 +146,24 @@ describe('progress persistence', () => {
       skills: {
         ...legacySkills,
         rook: false,
-        speed: { red: 1, piercing: 4, explosive: 2, rook: 0 },
+        seer: false,
+        speed: { red: 1, piercing: 4, explosive: 2, rook: 0, seer: 0 },
         strength: { red: 2, piercing: 0, explosive: 3, rook: 0 },
+        sight: { seer: 0 },
       },
+      lifetimeScore: 3400,
+    })
+  })
+
+  it('loads a v3 save written before the seer with seer false and its levels at 0', () => {
+    const st = memoryStorage()
+    const { seer: _seer, sight: _sight, ...rest } = skillsV3
+    const { seer: _speedSeer, ...speed } = skillsV3.speed
+    st.setItem('maya.progress', JSON.stringify({ ...valid, skills: { ...rest, speed } }))
+    expect(loadProgress(st)).toEqual({
+      highestUnlocked: 7,
+      coins: 12,
+      skills: { ...skillsV3, seer: false, speed: { ...skillsV3.speed, seer: 0 }, sight: { seer: 0 } },
       lifetimeScore: 3400,
     })
   })

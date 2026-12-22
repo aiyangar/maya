@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBoard, idx } from '../../src/core/board'
-import { revealCompletedGlyph } from '../../src/core/glyph'
+import { revealCompletedGlyph, revealCompletedGlyphs } from '../../src/core/glyph'
 import { numeralMask } from '../../src/core/numerals'
 import { Cell } from '../../src/core/types'
 import type { Board } from '../../src/core/types'
@@ -98,5 +98,40 @@ describe('revealCompletedGlyph', () => {
       }
     }
     expect(interior).toBeGreaterThan(0)
+  })
+})
+
+describe('revealCompletedGlyphs', () => {
+  it('reports a piece whose cells were all just revealed together, once', () => {
+    const b = createBoard(20)
+    paint(b, 5, 5, 3, 3, Cell.White)
+    const piece: number[] = []
+    for (let y = 5; y < 8; y++) for (let x = 5; x < 8; x++) piece.push(idx(b, x, y))
+    for (const i of piece) b.revealed[i] = 1
+    const groups = revealCompletedGlyphs(b, piece)
+    expect(groups).toHaveLength(1)
+    expect([...groups[0]].sort((a, c) => a - c)).toEqual(piece)
+  })
+
+  it('completes a piece whose last perimeter cell was just revealed, revealing its interior', () => {
+    const b = createBoard(20)
+    paint(b, 5, 5, 3, 3, Cell.White)
+    const last = idx(b, 5, 5)
+    revealPerimeter(b, 5, 5, 3, 3, last)
+    b.revealed[last] = 1
+    const groups = revealCompletedGlyphs(b, [last])
+    expect(groups).toHaveLength(1)
+    expect([...groups[0]].sort((a, c) => a - c)).toEqual([last, idx(b, 6, 6)])
+    expect(b.revealed[idx(b, 6, 6)]).toBe(1)
+  })
+
+  it('ignores incomplete pieces and non-white cells', () => {
+    const b = createBoard(20)
+    paint(b, 5, 5, 3, 3, Cell.White)
+    b.kind[idx(b, 1, 1)] = Cell.Red
+    b.revealed[idx(b, 5, 5)] = 1
+    b.revealed[idx(b, 1, 1)] = 1
+    expect(revealCompletedGlyphs(b, [idx(b, 5, 5), idx(b, 1, 1)])).toEqual([])
+    expect(b.revealed[idx(b, 6, 6)]).toBe(0)
   })
 })

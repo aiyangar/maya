@@ -77,10 +77,10 @@ export function destroyCell(board: Board, x: number, y: number): void {
   board.hits[i] = 0
 }
 
-export function revealSilverNear(board: Board, x: number, y: number, radius: number): number[] {
+function revealWithin(board: Board, x: number, y: number, radius: number, kind?: number): number[] {
   const revealedNow: number[] = []
   const r2 = radius * radius
-  const reach = Math.ceil(radius)
+  const reach = Math.floor(radius)
   const x0 = Math.max(0, x - reach)
   const x1 = Math.min(board.size - 1, x + reach)
   const y0 = Math.max(0, y - reach)
@@ -91,11 +91,19 @@ export function revealSilverNear(board: Board, x: number, y: number, radius: num
       const dy = cy - y
       if (dx * dx + dy * dy > r2) continue
       const i = idx(board, cx, cy)
-      if (board.kind[i] === Cell.Silver && board.revealed[i] === 0) {
-        board.revealed[i] = 1
-        revealedNow.push(i)
-      }
+      const k = board.kind[i]
+      if (k === Cell.Empty || board.revealed[i] === 1 || (kind !== undefined && k !== kind)) continue
+      board.revealed[i] = 1
+      revealedNow.push(i)
     }
   }
   return revealedNow
+}
+
+export function revealSilverNear(board: Board, x: number, y: number, radius: number): number[] {
+  return revealWithin(board, x, y, radius, Cell.Silver)
+}
+
+export function revealRadius(board: Board, x: number, y: number, radius: number): number[] {
+  return revealWithin(board, x, y, radius)
 }
