@@ -414,6 +414,15 @@ describe('tick', () => {
     expect(events.findIndex((e) => e.type === 'levelComplete')).toBeGreaterThan(goldenIdx)
     expect(s.stats.score).toBe(0)
     expect(events.filter((e) => e.type === 'levelComplete')).toHaveLength(1)
+  })
+
+  it('breaking the golden pays its coin reward', () => {
+    const s = playing()
+    const before = s.coins
+    aimAt(s, Cell.Golden)
+    runUntil(s, () => s.goldenFound)
+    expect(s.coins - before).toBe(CONFIG.GOLDEN_COINS)
+    expect(CONFIG.GOLDEN_COINS).toBe(20)
     expect(s.phase).toBe('playing')
     const x = s.balls[0].x
     tick(s, 0.05)
