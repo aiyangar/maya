@@ -193,6 +193,7 @@ function physicsStep(s: GameState, events: GameEvent[]): void {
       events.push({ type: 'break', x, y, colour: colourBefore })
     } else if (outcome === 'golden') {
       events.push({ type: 'golden', x, y })
+      s.coins += CONFIG.GOLDEN_COINS
       if (!s.goldenFound) {
         s.goldenFound = true
         events.push({ type: 'levelComplete' })
