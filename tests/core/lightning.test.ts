@@ -218,13 +218,14 @@ describe('lightning ball: bolts', () => {
   it('reaches cells up to the bolt range and no further', () => {
     const s = playing()
     setCell(s, 52, 50, Cell.Violet, true)
-    setCell(s, 56, 50, Cell.Violet, true)
-    setCell(s, 50, 57, Cell.Violet, true)
+    setCell(s, 60, 50, Cell.Violet, true)
+    setCell(s, 50, 61, Cell.Violet, true)
     parked(s, 50, 50)
     const targets = bolts(fire(s)).map((e) => (e.type === 'bolt' ? [e.toX - 0.5, e.toY - 0.5] : []))
+    expect(CONFIG.LIGHTNING_RANGE).toBe(10)
     expect(targets).toEqual([
       [52, 50],
-      [56, 50],
+      [60, 50],
     ])
   })
 
@@ -256,9 +257,10 @@ describe('lightning ball: bolts', () => {
 
   it('does not roll at all while farther than the frontier radius from every block', () => {
     const s = playing()
-    setCell(s, 55, 50, Cell.Violet, true)
+    setCell(s, 61, 50, Cell.Violet, true)
     setCell(s, 50, 52, Cell.White, true)
     const ball = parked(s, 50, 50)
+    expect(CONFIG.LIGHTNING_FRONTIER).toBe(10)
     s.rng = lucky()
     const before = s.rng.state
     let events: GameEvent[] = []
@@ -266,6 +268,10 @@ describe('lightning ball: bolts', () => {
     expect(s.rng.state).toBe(before)
     expect(bolts(events)).toHaveLength(0)
     expect(ball.boltTimer).toBeLessThan(CONFIG.LIGHTNING_ROLL_S)
+  })
+
+  it('fires with a 1 in 10 chance per roll', () => {
+    expect(CONFIG.LIGHTNING_CHANCE).toBe(0.1)
   })
 
   it('rolls once every 0.25 s of game time near the frontier', () => {
